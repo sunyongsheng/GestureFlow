@@ -222,10 +222,10 @@ final class MouseEventTapTests: XCTestCase {
             endedGestures.append((trigger, points))
         }
 
-        XCTAssertEqual(tap.handle(.middleMouseDown(at: GesturePoint(x: 0, y: 0))), .passEvent)
-        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 5, y: 0))), .passEvent)
-        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 120, y: 0))), .passEvent)
-        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 15, y: 0))), .passEvent)
+        XCTAssertEqual(tap.handle(.middleMouseDown(at: GesturePoint(x: 0, y: 0))), .suppressEvent)
+        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 5, y: 0))), .suppressEvent)
+        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 120, y: 0))), .suppressEvent)
+        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 15, y: 0))), .suppressEvent)
         XCTAssertEqual(tap.handle(.middleMouseUp(at: GesturePoint(x: 20, y: 0))), .suppressEvent)
 
         XCTAssertEqual(movedPoints, [
@@ -439,8 +439,8 @@ final class MouseEventTapTests: XCTestCase {
             }
         )
 
-        XCTAssertEqual(tap.handle(.middleMouseDown(at: GesturePoint(x: 0, y: 0))), .passEvent)
-        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 40, y: 0))), .passEvent)
+        XCTAssertEqual(tap.handle(.middleMouseDown(at: GesturePoint(x: 0, y: 0))), .suppressEvent)
+        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 40, y: 0))), .suppressEvent)
         XCTAssertEqual(tap.handle(.middleMouseUp(at: GesturePoint(x: 50, y: 0))), .suppressEvent)
 
         XCTAssertEqual(tap.handle(.rightMouseDown(at: GesturePoint(x: 10, y: 10))), .suppressEvent)
@@ -457,9 +457,9 @@ final class MouseEventTapTests: XCTestCase {
             endedGestures.append((trigger, points))
         }
 
-        XCTAssertEqual(tap.handle(.middleMouseDown(at: GesturePoint(x: 0, y: 0))), .passEvent)
-        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 0, y: 20))), .passEvent)
-        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 0, y: 45))), .passEvent)
+        XCTAssertEqual(tap.handle(.middleMouseDown(at: GesturePoint(x: 0, y: 0))), .suppressEvent)
+        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 0, y: 20))), .suppressEvent)
+        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 0, y: 45))), .suppressEvent)
         XCTAssertEqual(tap.handle(.middleMouseUp(at: GesturePoint(x: 0, y: 60))), .suppressEvent)
 
         XCTAssertEqual(endedGestures.count, 1)
@@ -920,6 +920,92 @@ final class MouseEventTapTests: XCTestCase {
 
         XCTAssertEqual(resolvedCount, 1)
         XCTAssertEqual(beganTargets, [expectedTarget])
+    }
+
+    func testNormalMiddleClickBelowGestureThresholdReplaysSyntheticMiddleClick() {
+        var resolvedCount = 0
+        var beganCount = 0
+        var replayedClicks: [(GestureTrigger, GesturePoint)] = []
+        let tap = makeMouseEventTap(
+            gestureActivationGate: { _ in
+                GestureActivation {
+                    resolvedCount += 1
+                    return ResolvedGestureTarget(bundleIdentifier: "com.example.app", processIdentifier: 42)
+                }
+            },
+            syntheticClickPoster: { trigger, point in
+                replayedClicks.append((trigger, point))
+            }
+        )
+        tap.onGestureBegan = { _, _, _ in
+            beganCount += 1
+        }
+
+        XCTAssertEqual(tap.handle(.middleMouseDown(at: GesturePoint(x: 10, y: 10))), .suppressEvent)
+        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 16, y: 10))), .suppressEvent)
+        XCTAssertEqual(tap.handle(.middleMouseUp(at: GesturePoint(x: 18, y: 10))), .suppressEvent)
+
+        XCTAssertEqual(beganCount, 0)
+        XCTAssertEqual(resolvedCount, 0)
+        XCTAssertEqual(replayedClicks.count, 1)
+        XCTAssertEqual(replayedClicks.first?.0, .middleMouse)
+        XCTAssertEqual(replayedClicks.first?.1, GesturePoint(x: 18, y: 10))
+    }
+
+    func testMiddleGestureDoesNotBeginUntilThresholdCrossingAndFlushesBufferedPoints() {
+        var beganPoints: [(GestureTrigger, GesturePoint)] = []
+        var movedPoints: [GesturePoint] = []
+        let tap = makeMouseEventTap(movementThreshold: 24)
+        tap.onGestureBegan = { trigger, point, _ in
+            beganPoints.append((trigger, point))
+        }
+        tap.onGestureMoved = { point in
+            movedPoints.append(point)
+        }
+
+        XCTAssertEqual(tap.handle(.middleMouseDown(at: GesturePoint(x: 0, y: 0))), .suppressEvent)
+        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 10, y: 0))), .suppressEvent)
+        XCTAssertTrue(beganPoints.isEmpty)
+        XCTAssertTrue(movedPoints.isEmpty)
+
+        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 26, y: 0))), .suppressEvent)
+        XCTAssertEqual(beganPoints.count, 1)
+        XCTAssertEqual(beganPoints.first?.0, .middleMouse)
+        XCTAssertEqual(beganPoints.first?.1, GesturePoint(x: 0, y: 0))
+        XCTAssertEqual(movedPoints, [GesturePoint(x: 10, y: 0), GesturePoint(x: 26, y: 0)])
+    }
+
+    func testMiddleGestureDoesNotBeginAfterHoldTimeoutAndReplaysMiddleClick() {
+        var now: TimeInterval = 100
+        var beganCount = 0
+        var replayedClicks: [(GestureTrigger, GesturePoint)] = []
+        var resetButtons: [(GestureTrigger, GesturePoint)] = []
+        let tap = makeMouseEventTap(
+            movementThreshold: 24,
+            holdTimeoutMilliseconds: 250,
+            syntheticClickPoster: { trigger, point in
+                replayedClicks.append((trigger, point))
+            },
+            mouseButtonResetter: { trigger, point in
+                resetButtons.append((trigger, point))
+            },
+            nowProvider: { now }
+        )
+        tap.onGestureBegan = { _, _, _ in
+            beganCount += 1
+        }
+
+        XCTAssertEqual(tap.handle(.middleMouseDown(at: GesturePoint(x: 10, y: 10))), .suppressEvent)
+        now += 0.30
+        XCTAssertEqual(tap.handle(.middleMouseDragged(to: GesturePoint(x: 50, y: 10))), .suppressEvent)
+        XCTAssertEqual(tap.handle(.middleMouseUp(at: GesturePoint(x: 60, y: 10))), .suppressEvent)
+
+        XCTAssertEqual(beganCount, 0)
+        XCTAssertEqual(resetButtons.count, 1)
+        XCTAssertEqual(resetButtons.first?.0, .middleMouse)
+        XCTAssertEqual(replayedClicks.count, 1)
+        XCTAssertEqual(replayedClicks.first?.0, .middleMouse)
+        XCTAssertEqual(replayedClicks.first?.1, GesturePoint(x: 50, y: 10))
     }
 }
 

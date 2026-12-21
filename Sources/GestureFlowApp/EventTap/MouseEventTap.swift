@@ -50,15 +50,15 @@ final class MouseEventTap: MouseEventTapControlling {
     private let mouseButtonResetter: (GestureTrigger, GesturePoint) -> Void
     private let nowProvider: () -> TimeInterval
     private let holdTimeoutScheduler: (TimeInterval, @escaping () -> Void) -> DispatchWorkItem
-    private var pendingRightClick: PendingRightClick?
+    private var pendingClick: PendingClick?
     private var activeGesture: ActiveGesture?
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var acceptsCGEvents = true
     private var pendingMouseButtonReset: PendingMouseButtonReset?
-    private var pendingRightClickTimeoutWorkItem: DispatchWorkItem?
-    private var suppressRightMouseSequenceUntilUp = false
-    private var isRightClickTimeoutActive = false
+    private var pendingClickTimeoutWorkItem: DispatchWorkItem?
+    private var suppressedTriggerUntilUp: GestureTrigger?
+    private var timedOutClickTrigger: GestureTrigger?
     /// Cached main-screen height used for Quartz→AppKit Y flipping on every incoming event.
     /// Invalidated when the screen configuration changes.
     private var cachedMainScreenHeight: CGFloat?
@@ -170,11 +170,13 @@ final class MouseEventTap: MouseEventTapControlling {
                     PendingMouseButtonReset(trigger: gesture.trigger, point: $0)
                 }
             }
-            ?? pendingRightClick?.points.last.map {
-                PendingMouseButtonReset(trigger: .rightMouse, point: $0)
+            ?? pendingClick.flatMap { pending in
+                pending.points.last.map {
+                    PendingMouseButtonReset(trigger: pending.trigger, point: $0)
+                }
             }
         acceptsCGEvents = false
-        cancelPendingRightClickTimeout()
+        cancelPendingClickTimeout()
 
         if let eventTap {
             setEventTapEnabled(false)
@@ -193,11 +195,11 @@ final class MouseEventTap: MouseEventTapControlling {
 
         eventTap = nil
         runLoopSource = nil
-        pendingRightClick = nil
+        pendingClick = nil
         activeGesture = nil
         pendingMouseButtonReset = nil
-        suppressRightMouseSequenceUntilUp = false
-        clearRightClickTimeoutIfNeeded()
+        suppressedTriggerUntilUp = nil
+        clearClickTimeoutIfNeeded()
         buttonReset.map(releaseMouseButtonIfNeeded)
     }
 
@@ -215,17 +217,17 @@ final class MouseEventTap: MouseEventTapControlling {
     func handle(_ input: MouseEventTapInput) -> MouseEventTapDecision {
         switch input {
         case let .rightMouseDown(point):
-            return beginPendingRightClick(at: point)
+            return beginPendingClick(trigger: .rightMouse, at: point)
         case let .rightMouseDragged(point):
-            return moveRightGesture(to: point)
+            return moveGesture(trigger: .rightMouse, to: point)
         case let .rightMouseUp(point):
-            return endRightGesture(at: point)
+            return endGesture(trigger: .rightMouse, at: point)
         case let .middleMouseDown(point):
-            return begin(trigger: .middleMouse, at: point)
+            return beginPendingClick(trigger: .middleMouse, at: point)
         case let .middleMouseDragged(point):
-            return move(to: point)
+            return moveGesture(trigger: .middleMouse, to: point)
         case let .middleMouseUp(point):
-            return end(trigger: .middleMouse, at: point)
+            return endGesture(trigger: .middleMouse, at: point)
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             return recoverFromDisabledEvent()
         }
@@ -254,7 +256,10 @@ final class MouseEventTap: MouseEventTapControlling {
             return .rightMouseUp(at: point)
         case .otherMouseDown where event.mouseButtonNumber == 2:
             return .middleMouseDown(at: point)
-        case .otherMouseDragged where activeGesture?.trigger == .middleMouse:
+        case .otherMouseDragged where event.mouseButtonNumber == 2
+            || activeGesture?.trigger == .middleMouse
+            || pendingClick?.trigger == .middleMouse
+            || suppressedTriggerUntilUp == .middleMouse:
             return .middleMouseDragged(to: point)
         case .otherMouseUp where event.mouseButtonNumber == 2:
             return .middleMouseUp(at: point)
@@ -267,14 +272,17 @@ final class MouseEventTap: MouseEventTapControlling {
         }
     }
 
-    private func beginPendingRightClick(at point: GesturePoint) -> MouseEventTapDecision {
+    private func beginPendingClick(trigger: GestureTrigger, at point: GesturePoint) -> MouseEventTapDecision {
         guard let activation = gestureActivationGate(point) else {
             return .passEvent
         }
 
-        suppressRightMouseSequenceUntilUp = false
-        clearRightClickTimeoutIfNeeded()
-        pendingRightClick = PendingRightClick(
+        if suppressedTriggerUntilUp == trigger {
+            suppressedTriggerUntilUp = nil
+        }
+        clearClickTimeoutIfNeeded()
+        pendingClick = PendingClick(
+            trigger: trigger,
             origin: point,
             points: [point],
             beganAt: nowProvider(),
@@ -282,16 +290,16 @@ final class MouseEventTap: MouseEventTapControlling {
             activation: activation
         )
         pendingMouseButtonReset = nil
-        schedulePendingRightClickTimeout()
+        schedulePendingClickTimeout()
         return .suppressEvent
     }
 
-    private func moveRightGesture(to point: GesturePoint) -> MouseEventTapDecision {
-        if suppressRightMouseSequenceUntilUp {
+    private func moveGesture(trigger: GestureTrigger, to point: GesturePoint) -> MouseEventTapDecision {
+        if suppressedTriggerUntilUp == trigger {
             return .suppressEvent
         }
 
-        if var gesture = activeGesture, gesture.trigger == .rightMouse {
+        if var gesture = activeGesture, gesture.trigger == trigger {
             guard shouldAcceptSample(point, after: gesture.points) else {
                 return .suppressEvent
             }
@@ -301,96 +309,96 @@ final class MouseEventTap: MouseEventTapControlling {
             return .suppressEvent
         }
 
-        guard var pending = pendingRightClick else { return .passEvent }
+        guard var pending = pendingClick, pending.trigger == trigger else { return .passEvent }
         guard shouldAcceptSample(point, after: pending.points) else {
             return .suppressEvent
         }
         pending.points.append(point)
 
         if pendingHasExceededHoldTimeout(&pending) {
-            cancelPendingRightClickTimeout()
-            pendingRightClick = nil
-            suppressRightMouseSequenceUntilUp = true
-            clearRightClickTimeoutIfNeeded()
-            replaySyntheticRightClickDuringHeldSequence(at: point)
+            cancelPendingClickTimeout()
+            pendingClick = nil
+            suppressedTriggerUntilUp = trigger
+            clearClickTimeoutIfNeeded()
+            replaySyntheticClickDuringHeldSequence(trigger: trigger, at: point)
             return .suppressEvent
         }
 
-        pendingRightClick = pending
+        pendingClick = pending
 
         guard pathLength(of: pending.points) >= currentTriggerConfiguration().movementThreshold else {
             return .suppressEvent
         }
 
-        cancelPendingRightClickTimeout()
-        pendingRightClick = nil
-        promotePendingRightClickToGesture(pending)
+        cancelPendingClickTimeout()
+        pendingClick = nil
+        promotePendingClickToGesture(pending)
         return .suppressEvent
     }
 
-    private func endRightGesture(at point: GesturePoint) -> MouseEventTapDecision {
-        if suppressRightMouseSequenceUntilUp {
-            suppressRightMouseSequenceUntilUp = false
+    private func endGesture(trigger: GestureTrigger, at point: GesturePoint) -> MouseEventTapDecision {
+        if suppressedTriggerUntilUp == trigger {
+            suppressedTriggerUntilUp = nil
             return .suppressEvent
         }
 
-        if var gesture = activeGesture, gesture.trigger == .rightMouse {
+        if var gesture = activeGesture, gesture.trigger == trigger {
             if shouldAcceptSample(point, after: gesture.points) {
                 gesture.points.append(point)
             }
             activeGesture = nil
-            clearRightClickTimeoutIfNeeded()
+            clearClickTimeoutIfNeeded()
             finishConsumedGesture(
-                trigger: .rightMouse,
+                trigger: trigger,
                 points: gesture.points,
                 releasePoint: gesture.points.last ?? point
             )
             return .suppressEvent
         }
 
-        guard var pending = pendingRightClick else {
-            if isRightClickTimeoutActive {
-                clearRightClickTimeoutIfNeeded()
-                syntheticClickPoster(.rightMouse, point)
+        guard var pending = pendingClick, pending.trigger == trigger else {
+            if timedOutClickTrigger == trigger {
+                clearClickTimeoutIfNeeded()
+                syntheticClickPoster(trigger, point)
                 return .suppressEvent
             }
             return .passEvent
         }
-        cancelPendingRightClickTimeout()
+        cancelPendingClickTimeout()
         if shouldAcceptSample(point, after: pending.points) {
             pending.points.append(point)
         }
-        pendingRightClick = nil
+        pendingClick = nil
 
         if pendingHasExceededHoldTimeout(&pending) {
-            clearRightClickTimeoutIfNeeded()
-            syntheticClickPoster(.rightMouse, pending.points.last ?? point)
+            clearClickTimeoutIfNeeded()
+            syntheticClickPoster(trigger, pending.points.last ?? point)
             return .suppressEvent
         }
 
         if pathLength(of: pending.points) >= currentTriggerConfiguration().movementThreshold {
-            onGestureBegan?(.rightMouse, pending.points[0], pending.activation.target)
+            onGestureBegan?(trigger, pending.points[0], pending.activation.target)
             if pending.points.count > 2 {
                 for bufferedPoint in pending.points.dropFirst().dropLast() {
                     onGestureMoved?(bufferedPoint)
                 }
             }
-            finishConsumedGesture(trigger: .rightMouse, points: pending.points, releasePoint: point)
+            finishConsumedGesture(trigger: trigger, points: pending.points, releasePoint: point)
             return .suppressEvent
         }
 
-        syntheticClickPoster(.rightMouse, pending.points.last ?? point)
+        syntheticClickPoster(trigger, pending.points.last ?? point)
         return .suppressEvent
     }
 
-    private func promotePendingRightClickToGesture(_ pending: PendingRightClick) {
+    private func promotePendingClickToGesture(_ pending: PendingClick) {
         let resolvedTarget = pending.activation.target
         activeGesture = ActiveGesture(
-            trigger: .rightMouse,
+            trigger: pending.trigger,
             points: pending.points,
             resolvedTarget: resolvedTarget
         )
-        onGestureBegan?(.rightMouse, pending.points[0], resolvedTarget)
+        onGestureBegan?(pending.trigger, pending.points[0], resolvedTarget)
         for bufferedPoint in pending.points.dropFirst() {
             onGestureMoved?(bufferedPoint)
         }
@@ -406,58 +414,6 @@ final class MouseEventTap: MouseEventTapControlling {
         onGestureEnded?(trigger, points)
         releaseMouseButtonIfNeeded(buttonReset)
         pendingMouseButtonReset = nil
-    }
-
-    private func begin(trigger: GestureTrigger, at point: GesturePoint) -> MouseEventTapDecision {
-        guard let activation = gestureActivationGate(point) else {
-            return .passEvent
-        }
-
-        if pendingMouseButtonReset?.trigger == trigger {
-            pendingMouseButtonReset = nil
-        }
-        let resolvedTarget = activation.target
-        activeGesture = ActiveGesture(trigger: trigger, points: [point], resolvedTarget: resolvedTarget)
-        onGestureBegan?(trigger, point, resolvedTarget)
-        return .passEvent
-    }
-
-    private func move(to point: GesturePoint) -> MouseEventTapDecision {
-        guard var gesture = activeGesture else { return .passEvent }
-        guard shouldAcceptSample(point, after: gesture.points) else {
-            return .passEvent
-        }
-        gesture.points.append(point)
-        activeGesture = gesture
-        onGestureMoved?(point)
-        return .passEvent
-    }
-
-    private func end(trigger: GestureTrigger, at point: GesturePoint) -> MouseEventTapDecision {
-        guard var gesture = activeGesture, gesture.trigger == trigger else {
-            if activeGesture != nil {
-                activeGesture = nil
-                onGestureCancelled?()
-            }
-            return .passEvent
-        }
-
-        if shouldAcceptSample(point, after: gesture.points) {
-            gesture.points.append(point)
-        }
-        activeGesture = nil
-
-        guard pathLength(of: gesture.points) >= currentTriggerConfiguration().movementThreshold else {
-            onGestureCancelled?()
-            return .passEvent
-        }
-
-        let buttonReset = PendingMouseButtonReset(trigger: trigger, point: gesture.points.last ?? point)
-        pendingMouseButtonReset = buttonReset
-        onGestureEnded?(trigger, gesture.points)
-        releaseMouseButtonIfNeeded(buttonReset)
-        pendingMouseButtonReset = nil
-        return .suppressEvent
     }
 
     private func pathLength(of points: [GesturePoint]) -> Double {
@@ -480,18 +436,20 @@ final class MouseEventTap: MouseEventTapControlling {
                     PendingMouseButtonReset(trigger: gesture.trigger, point: $0)
                 }
             }
-            ?? pendingRightClick?.points.last.map {
-                PendingMouseButtonReset(trigger: .rightMouse, point: $0)
+            ?? pendingClick.flatMap { pending in
+                pending.points.last.map {
+                    PendingMouseButtonReset(trigger: pending.trigger, point: $0)
+                }
             }
-        if activeGesture != nil || pendingRightClick != nil {
+        if activeGesture != nil || pendingClick != nil {
             onGestureCancelled?()
         }
-        cancelPendingRightClickTimeout()
-        pendingRightClick = nil
+        cancelPendingClickTimeout()
+        pendingClick = nil
         activeGesture = nil
         pendingMouseButtonReset = nil
-        suppressRightMouseSequenceUntilUp = false
-        clearRightClickTimeoutIfNeeded()
+        suppressedTriggerUntilUp = nil
+        clearClickTimeoutIfNeeded()
         buttonReset.map(releaseMouseButtonIfNeeded)
         setEventTapEnabled(true)
         return .passEvent
@@ -508,17 +466,17 @@ final class MouseEventTap: MouseEventTapControlling {
         mouseButtonResetter(reset.trigger, reset.point)
     }
 
-    private func replaySyntheticRightClickDuringHeldSequence(at point: GesturePoint) {
-        let reset = PendingMouseButtonReset(trigger: .rightMouse, point: point)
+    private func replaySyntheticClickDuringHeldSequence(trigger: GestureTrigger, at point: GesturePoint) {
+        let reset = PendingMouseButtonReset(trigger: trigger, point: point)
         releaseMouseButtonIfNeeded(reset)
-        syntheticClickPoster(.rightMouse, point)
+        syntheticClickPoster(trigger, point)
     }
 
     private func currentTriggerConfiguration() -> GestureTriggerConfiguration {
         triggerConfigurationProvider()
     }
 
-    private func pendingHasExceededHoldTimeout(_ pending: inout PendingRightClick) -> Bool {
+    private func pendingHasExceededHoldTimeout(_ pending: inout PendingClick) -> Bool {
         guard !pending.exceededHoldTimeout else { return true }
 
         let elapsedMilliseconds = (nowProvider() - pending.beganAt) * 1000
@@ -529,32 +487,32 @@ final class MouseEventTap: MouseEventTapControlling {
         return hasExceededTimeout
     }
 
-    private func schedulePendingRightClickTimeout() {
-        cancelPendingRightClickTimeout()
+    private func schedulePendingClickTimeout() {
+        cancelPendingClickTimeout()
         let delay = Double(currentTriggerConfiguration().holdTimeoutMilliseconds) / 1000
-        pendingRightClickTimeoutWorkItem = holdTimeoutScheduler(delay) { [weak self] in
-            self?.handlePendingRightClickTimeout()
+        pendingClickTimeoutWorkItem = holdTimeoutScheduler(delay) { [weak self] in
+            self?.handlePendingClickTimeout()
         }
     }
 
-    private func cancelPendingRightClickTimeout() {
-        pendingRightClickTimeoutWorkItem?.cancel()
-        pendingRightClickTimeoutWorkItem = nil
+    private func cancelPendingClickTimeout() {
+        pendingClickTimeoutWorkItem?.cancel()
+        pendingClickTimeoutWorkItem = nil
     }
 
-    private func handlePendingRightClickTimeout() {
-        guard var pending = pendingRightClick else { return }
+    private func handlePendingClickTimeout() {
+        guard var pending = pendingClick else { return }
         guard !pending.exceededHoldTimeout else { return }
 
         pending.exceededHoldTimeout = true
-        pendingRightClick = pending
-        isRightClickTimeoutActive = true
+        pendingClick = pending
+        timedOutClickTrigger = pending.trigger
         onRightClickTimeout?(pending.origin)
     }
 
-    private func clearRightClickTimeoutIfNeeded() {
-        guard isRightClickTimeoutActive else { return }
-        isRightClickTimeoutActive = false
+    private func clearClickTimeoutIfNeeded() {
+        guard timedOutClickTrigger != nil else { return }
+        timedOutClickTrigger = nil
         onRightClickTimeoutCleared?()
     }
 
@@ -619,21 +577,29 @@ final class MouseEventTap: MouseEventTapControlling {
         desktopFrameProvider: @escaping () -> CGRect
     ) -> (GestureTrigger, GesturePoint) -> Void {
         { trigger, point in
-            guard trigger == .rightMouse else { return }
-
             let mainScreenHeight = mainScreenHeight(from: screenFramesProvider())
             let quartzPoint = CGPoint(
                 x: point.x,
                 y: mainScreenHeight - point.y
             )
 
-            let eventTypes: [CGEventType] = [.rightMouseDown, .rightMouseUp]
+            let eventTypes: [CGEventType]
+            let mouseButton: CGMouseButton
+            switch trigger {
+            case .rightMouse:
+                eventTypes = [.rightMouseDown, .rightMouseUp]
+                mouseButton = .right
+            case .middleMouse:
+                eventTypes = [.otherMouseDown, .otherMouseUp]
+                mouseButton = .center
+            }
+
             for eventType in eventTypes {
                 guard let event = CGEvent(
                     mouseEventSource: nil,
                     mouseType: eventType,
                     mouseCursorPosition: quartzPoint,
-                    mouseButton: .right
+                    mouseButton: mouseButton
                 ) else {
                     continue
                 }
@@ -651,7 +617,8 @@ private struct ActiveGesture {
     var resolvedTarget: ResolvedGestureTarget
 }
 
-private struct PendingRightClick {
+private struct PendingClick {
+    var trigger: GestureTrigger
     var origin: GesturePoint
     var points: [GesturePoint]
     var beganAt: TimeInterval

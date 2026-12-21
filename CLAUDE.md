@@ -42,7 +42,7 @@ Tests/
 ### Runtime Flow
 
 1. `MouseEventTap` receives right/middle mouse events and converts them to AppKit coordinates. On press it asks `GestureActivationGate` whether to track the press; `nil` (an ignored app) lets the event pass through untouched. The target app (`gestureTargetApplication`: foreground or under mouse) resolves lazily when the press becomes a gesture, or at press time when the ignore list needs it.
-2. Right button: the press is suppressed and held as a pending click. It becomes a gesture once the path exceeds `trigger.movementThreshold`; if it is released earlier or held past `holdTimeoutMilliseconds`, a synthetic right click is replayed so context menus keep working. Middle-button events pass through while being tracked.
+2. Right and middle buttons: the press is suppressed and held as a pending click. It becomes a gesture once the path exceeds `trigger.movementThreshold`; if it is released earlier or held past `holdTimeoutMilliseconds`, a synthetic click is replayed so context menus and normal middle clicks keep working.
 3. `GestureEngine` (main thread) updates the overlay on every sample with the live prefix match (`IncrementalGestureRecognizer`), and after the release's tap callback returns runs `GestureRecognizer` → `GestureMatcher` (exact match; an app-specific gesture beats a global one) → `ActionExecutor`.
 4. `ActionExecutor` posts the shortcut with `CGEvent.postToPid` right away when the target or its helper process is frontmost; otherwise it requests activation and, once the target is active (or after 0.5 s), raises the window under the gesture origin and posts. Failures surface as typed `GestureOverlayCompletion` cases on the feedback card.
 
