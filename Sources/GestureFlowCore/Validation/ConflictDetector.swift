@@ -26,7 +26,7 @@ public struct ConflictDetector {
         var conflicts: [GestureConflict] = []
         var seen: [GestureConflictKey: [UUID]] = [:]
 
-        for gesture in gestures {
+        for gesture in gestures where gesture.isEnabled {
             let key = GestureConflictKey(
                 targetBundleIdentifier: gesture.targetBundleIdentifier,
                 trigger: gesture.trigger,

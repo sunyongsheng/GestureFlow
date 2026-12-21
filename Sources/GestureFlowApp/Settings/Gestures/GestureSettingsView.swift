@@ -200,7 +200,8 @@ struct GestureSettingsView: View {
     }
 
     private func gestureListRow(for gesture: GestureDefinition) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+        let isConflicting = viewModel.conflictingGestureIDs.contains(gesture.id)
+        return HStack(alignment: .center, spacing: 12) {
             nameCell(for: gesture)
                 .frame(minWidth: 100, maxWidth: 140, alignment: .leading)
 
@@ -221,9 +222,16 @@ struct GestureSettingsView: View {
             .frame(width: 44, alignment: .leading)
 
             Spacer(minLength: 0)
+
+            if isConflicting {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                    .help(viewModel.gestureSaveErrorMessage ?? "")
+            }
         }
         .padding(.vertical, 6)
         .contentShape(Rectangle())
+        .listRowBackground(isConflicting ? Color(nsColor: .systemRed).opacity(0.10) : nil)
         .onTapGesture {
             activateGestureEditing(gesture.id)
         }

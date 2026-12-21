@@ -178,7 +178,7 @@ enum L10nStringsHi {
         .recoveryWithBackup: "क्षतिग्रस्त कॉन्फ़िगरेशन से पुनर्स्थापित। बैकअप: %@",
         .recoveryWithoutBackup: "क्षतिग्रस्त कॉन्फ़िगरेशन से पुनर्स्थापित, लेकिन फ़ाइल का बैकअप नहीं हो सका",
 
-        .errorGestureDuplicate: "डुप्लिकेट जेस्चर: प्रति ऐप, पथ और ट्रिगर बटन केवल एक",
+        .errorGestureDuplicate: "डुप्लिकेट सक्षम जेस्चर (%@): प्रति ऐप, पथ और ट्रिगर बटन केवल एक सक्षम जेस्चर की अनुमति है",
         .errorGestureMergeConflict: "बिल्ट-इन और कस्टम कॉन्फ़िगरेशन फ़ाइलों में समान जेस्चर ID है। gestures-custom.yaml से डुप्लिकेट हटाएँ",
         .errorRecordShortcut: "कीबोर्ड शॉर्टकट रिकॉर्ड करें",
         .errorBundleIdentifierUnreadable: "चयनित ऐप का Bundle ID पढ़ नहीं सका",

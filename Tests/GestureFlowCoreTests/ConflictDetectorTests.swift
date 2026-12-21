@@ -15,14 +15,19 @@ final class ConflictDetectorTests: XCTestCase {
         XCTAssertEqual(Set(conflicts[0].gestureIDs), Set([first.id, second.id]))
     }
 
-    func testDetectsDuplicateEvenWhenDisabled() {
+    func testIgnoresDisabledGestures() {
         let enabled = makeGesture(name: "Enabled")
         var disabled = makeGesture(name: "Disabled")
         disabled.isEnabled = false
 
-        let conflicts = ConflictDetector().detect(in: [enabled, disabled])
+        let conflictsWithOneDisabled = ConflictDetector().detect(in: [enabled, disabled])
+        XCTAssertTrue(conflictsWithOneDisabled.isEmpty)
 
-        XCTAssertEqual(conflicts.count, 1)
+        var secondDisabled = makeGesture(name: "SecondDisabled")
+        secondDisabled.isEnabled = false
+
+        let conflictsWithBothDisabled = ConflictDetector().detect(in: [disabled, secondDisabled])
+        XCTAssertTrue(conflictsWithBothDisabled.isEmpty)
     }
 
     private func makeGesture(name: String) -> GestureDefinition {

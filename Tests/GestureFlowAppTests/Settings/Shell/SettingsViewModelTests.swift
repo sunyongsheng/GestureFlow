@@ -104,6 +104,45 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertEqual(try service.customStore.load().gestures.count, 1)
     }
 
+    func testCommitGestureReportsConflictingIDsAndNamesAndClearsWhenResolved() throws {
+        let directory = try makeTemporaryDirectory()
+        let (service, saveGestureConfiguration) = try makeGesturePersistence(in: directory)
+        let viewModel = makeViewModel(
+            gestureConfiguration: service.configuration,
+            saveGestureConfiguration: saveGestureConfiguration
+        )
+
+        let newGestureID = viewModel.addGesture()
+        viewModel.stageGestureUpdate(id: newGestureID) { gesture in
+            gesture.name = "自定义关闭"
+            gesture.signature = GestureSignature(tokens: [.down, .right])
+            gesture.trigger = .rightMouse
+            gesture.shortcut = KeyboardShortcutAction(keyCode: 13, modifiers: [.command])
+        }
+
+        viewModel.commitGesture(id: newGestureID)
+
+        XCTAssertEqual(
+            viewModel.conflictingGestureIDs,
+            Set([BuiltInGestureSeeds.closeWindowID, newGestureID])
+        )
+        XCTAssertEqual(
+            viewModel.gestureSaveErrorMessage,
+            "存在重复的已启用手势（关闭窗口、自定义关闭）：同一应用、轨迹与触发键只能启用一条"
+        )
+
+        viewModel.stageGestureUpdate(id: BuiltInGestureSeeds.closeWindowID) { gesture in
+            gesture.isEnabled = false
+        }
+
+        XCTAssertTrue(viewModel.conflictingGestureIDs.isEmpty)
+        XCTAssertNil(viewModel.gestureSaveErrorMessage)
+
+        viewModel.commitGesture(id: newGestureID)
+        XCTAssertNil(viewModel.gestureSaveErrorMessage)
+        XCTAssertFalse(viewModel.isGesturePendingSave(id: newGestureID))
+    }
+
     func testAddGestureDoesNotPersistUntilCommitted() throws {
         let directory = try makeTemporaryDirectory()
         let (service, saveGestureConfiguration) = try makeGesturePersistence(in: directory)

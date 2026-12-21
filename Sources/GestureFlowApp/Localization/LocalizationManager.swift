@@ -98,10 +98,10 @@ final class LocalizationManager: ObservableObject {
     func localizedDisplayName(for signature: GestureSignature) -> String {
         signature.tokens
             .map { localizedDisplayName(for: $0) }
-            .joined(separator: gestureSignatureSeparator)
+            .joined(separator: listSeparator)
     }
 
-    private var gestureSignatureSeparator: String {
+    var listSeparator: String {
         switch language {
         case .zhHans, .zhHant, .ja, .ko:
             return "、"

@@ -9,6 +9,7 @@ final class SettingsViewModel: ObservableObject {
     @Published private(set) var recoveryBackupPath: String?
     @Published private(set) var saveErrorMessage: String?
     @Published private(set) var gestureSaveErrorMessage: String?
+    @Published private(set) var conflictingGestureIDs: Set<UUID> = []
     private var gestureMergeConflictIDs: [UUID] = []
     @Published private(set) var isRunning: Bool
     @Published private(set) var isAccessibilityTrusted: Bool
@@ -223,7 +224,10 @@ final class SettingsViewModel: ObservableObject {
         if shouldPersist {
             persistGestureConfiguration()
         } else {
-            gestureSaveErrorMessage = nil
+            refreshDuplicateConflictState()
+            if conflictingGestureIDs.isEmpty && gestureMergeConflictIDs.isEmpty {
+                gestureSaveErrorMessage = nil
+            }
         }
     }
 
@@ -236,6 +240,7 @@ final class SettingsViewModel: ObservableObject {
         update(&updatedConfiguration.gestures[index])
         gestureConfiguration = updatedConfiguration
         unsavedGestureIDs.insert(id)
+        refreshDuplicateConflictState()
     }
 
     func commitGesture(id: UUID) {
@@ -449,6 +454,7 @@ final class SettingsViewModel: ObservableObject {
     func syncGestureConfiguration(_ configuration: GestureConfiguration) {
         gestureConfiguration = configuration
         unsavedGestureIDs.removeAll()
+        conflictingGestureIDs.removeAll()
     }
 
     func syncGestureMergeConflicts(_ conflictingGestureIDs: [UUID]) {
@@ -462,6 +468,7 @@ final class SettingsViewModel: ObservableObject {
         gestureConfiguration = GestureConfiguration.defaultTemplate
         selectedApplicationScope = .global
         unsavedGestureIDs.removeAll()
+        conflictingGestureIDs.removeAll()
         persistGestureConfiguration()
     }
 
@@ -489,15 +496,41 @@ final class SettingsViewModel: ObservableObject {
 
         let conflicts = ConflictDetector().detect(in: gestureConfiguration.gestures)
         guard conflicts.isEmpty else {
-            gestureSaveErrorMessage = localizationManager.string(.errorGestureDuplicate)
+            applyDuplicateConflicts(conflicts)
             return
         }
+
+        conflictingGestureIDs.removeAll()
 
         do {
             try saveGestureConfiguration(gestureConfiguration)
             gestureSaveErrorMessage = nil
         } catch {
             gestureSaveErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func applyDuplicateConflicts(_ conflicts: [GestureConflict]) {
+        let ids = Set(conflicts.flatMap(\.gestureIDs))
+        conflictingGestureIDs = ids
+        let names = gestureConfiguration.gestures
+            .filter { ids.contains($0.id) }
+            .map { localizedGestureName($0) }
+            .joined(separator: localizationManager.listSeparator)
+        gestureSaveErrorMessage = localizationManager.format(.errorGestureDuplicate, names)
+    }
+
+    private func refreshDuplicateConflictState() {
+        guard !conflictingGestureIDs.isEmpty else { return }
+
+        let conflicts = ConflictDetector().detect(in: gestureConfiguration.gestures)
+        if conflicts.isEmpty {
+            conflictingGestureIDs.removeAll()
+            if gestureMergeConflictIDs.isEmpty {
+                gestureSaveErrorMessage = nil
+            }
+        } else {
+            applyDuplicateConflicts(conflicts)
         }
     }
 

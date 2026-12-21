@@ -178,7 +178,7 @@ enum L10nStringsKo {
         .recoveryWithBackup: "손상된 구성에서 복구했습니다. 백업: %@",
         .recoveryWithoutBackup: "손상된 구성에서 복구했지만 손상된 파일을 백업할 수 없었습니다",
 
-        .errorGestureDuplicate: "중복 제스처: 앱, 경로, 트리거 버튼당 하나만 허용됩니다",
+        .errorGestureDuplicate: "활성화된 제스처가 중복됩니다(%@): 앱, 경로, 트리거 버튼당 하나만 활성화할 수 있습니다",
         .errorGestureMergeConflict: "내장 및 사용자 지정 구성 파일에 동일한 제스처 ID가 있습니다. gestures-custom.yaml에서 중복 항목을 제거하세요",
         .errorRecordShortcut: "키보드 단축키를 녹화하세요",
         .errorBundleIdentifierUnreadable: "선택한 앱의 Bundle ID를 읽을 수 없습니다",
