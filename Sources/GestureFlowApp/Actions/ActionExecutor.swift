@@ -18,6 +18,7 @@ enum ActionExecutionError: Error, Equatable {
     case applicationOpenFailed(bundleIdentifier: String)
     case urlOpenFailed(URL)
     case systemCommandFailed(executableURL: URL, terminationStatus: Int32)
+    case invalidShellCommand(String)
 }
 
 extension ActionExecutionError: LocalizedError {
@@ -34,6 +35,8 @@ extension ActionExecutionError: LocalizedError {
             return "Failed to open URL: \(url.absoluteString)"
         case let .systemCommandFailed(executableURL, terminationStatus):
             return "System command failed: \(executableURL.path) exited with \(terminationStatus)"
+        case let .invalidShellCommand(shell):
+            return "Invalid shell interpreter: \(shell)"
         }
     }
 }
@@ -54,8 +57,27 @@ protocol WorkspaceOpening {
     func open(_ url: URL) -> Bool
 }
 
+struct SystemCommandRequest: Equatable {
+    var executableURL: URL
+    var arguments: [String]
+    var standardInput: Data?
+    var timeoutSeconds: Int?
+
+    init(
+        executableURL: URL,
+        arguments: [String] = [],
+        standardInput: Data? = nil,
+        timeoutSeconds: Int? = nil
+    ) {
+        self.executableURL = executableURL
+        self.arguments = arguments
+        self.standardInput = standardInput
+        self.timeoutSeconds = timeoutSeconds
+    }
+}
+
 protocol SystemCommandRunning {
-    func run(executableURL: URL, arguments: [String]) throws -> Int32
+    func run(_ request: SystemCommandRequest) throws
 }
 
 protocol ApplicationActivating {
@@ -90,6 +112,20 @@ protocol TargetActivationWaiting {
 }
 
 final class ActionExecutor: ActionExecuting {
+    private static let missionControlExecutableURL = URL(
+        fileURLWithPath: "/System/Applications/Mission Control.app/Contents/MacOS/Mission Control"
+    )
+    private static let launchpadApplicationURL = URL(
+        fileURLWithPath: "/System/Applications/Launchpad.app"
+    )
+    private static let appsApplicationURL = URL(
+        fileURLWithPath: "/System/Applications/Apps.app"
+    )
+    private static let shortcutsExecutableURL = URL(
+        fileURLWithPath: "/usr/bin/shortcuts"
+    )
+    private static let lockScreenKeyCode: UInt16 = 12 // Q
+
     private let keyEventPoster: KeyboardEventPosting
     private let workspaceOpener: WorkspaceOpening
     private let systemCommandRunner: SystemCommandRunning
@@ -99,6 +135,8 @@ final class ActionExecutor: ActionExecuting {
     private let windowRaiser: TargetWindowRaising
     private let activationWaiter: TargetActivationWaiting
     private let currentProcessIdentifier: Int32
+    private let fileExists: (String) -> Bool
+    private let pasteboardTextProvider: () -> String?
 
     init(
         keyEventPoster: KeyboardEventPosting = CGKeyboardEventPoster(),
@@ -109,7 +147,9 @@ final class ActionExecutor: ActionExecuting {
         frontmostQuery: FrontmostApplicationQuerying = NSFrontmostApplicationQuery(),
         windowRaiser: TargetWindowRaising = AXTargetWindowRaiser(),
         activationWaiter: TargetActivationWaiting = WorkspaceActivationWaiter(),
-        currentProcessIdentifier: Int32 = ProcessInfo.processInfo.processIdentifier
+        currentProcessIdentifier: Int32 = ProcessInfo.processInfo.processIdentifier,
+        fileExists: @escaping (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },
+        pasteboardTextProvider: @escaping () -> String? = { NSPasteboard.general.string(forType: .string) }
     ) {
         self.keyEventPoster = keyEventPoster
         self.workspaceOpener = workspaceOpener
@@ -120,6 +160,8 @@ final class ActionExecutor: ActionExecuting {
         self.windowRaiser = windowRaiser
         self.activationWaiter = activationWaiter
         self.currentProcessIdentifier = currentProcessIdentifier
+        self.fileExists = fileExists
+        self.pasteboardTextProvider = pasteboardTextProvider
     }
 
     func execute(
@@ -142,6 +184,10 @@ final class ActionExecutor: ActionExecuting {
             try openURL(urlAction)
         case let .systemCommand(command):
             try executeSystemCommand(command)
+        case let .runShortcut(shortcutAction):
+            try runShortcut(shortcutAction)
+        case let .shellScript(scriptAction):
+            try runShellScript(scriptAction)
         }
     }
 
@@ -281,31 +327,80 @@ final class ActionExecutor: ActionExecuting {
     private func executeSystemCommand(_ command: SystemCommandAction) throws {
         switch command {
         case .showDesktop:
+            try systemCommandRunner.run(
+                SystemCommandRequest(
+                    executableURL: Self.missionControlExecutableURL,
+                    arguments: ["1"],
+                    timeoutSeconds: 5
+                )
+            )
+        case .missionControl:
+            try systemCommandRunner.run(
+                SystemCommandRequest(
+                    executableURL: Self.missionControlExecutableURL,
+                    arguments: [],
+                    timeoutSeconds: 5
+                )
+            )
+        case .appExpose:
+            try systemCommandRunner.run(
+                SystemCommandRequest(
+                    executableURL: Self.missionControlExecutableURL,
+                    arguments: ["2"],
+                    timeoutSeconds: 5
+                )
+            )
+        case .lockScreen:
             try executeKeyboardShortcut(
-                KeyboardShortcutAction(keyCode: 99, modifiers: [.command]),
+                KeyboardShortcutAction(
+                    keyCode: Self.lockScreenKeyCode,
+                    modifiers: [.control, .command]
+                ),
                 targetProcessIdentifier: nil,
                 targetBundleIdentifier: nil,
                 gestureOriginScreenPoint: nil
             )
-        case .lockScreen:
-            try runLockScreenCommand()
+        case .launchpad:
+            let appURL = fileExists(Self.launchpadApplicationURL.path)
+                ? Self.launchpadApplicationURL
+                : Self.appsApplicationURL
+            do {
+                try workspaceOpener.openApplication(at: appURL)
+            } catch {
+                throw ActionExecutionError.applicationOpenFailed(bundleIdentifier: appURL.lastPathComponent)
+            }
         }
     }
 
-    private func runLockScreenCommand() throws {
-        let executableURL = URL(
-            fileURLWithPath: "/System/Library/CoreServices/Menu Extras/User.menu/Contents/Resources/CGSession"
-        )
-        let terminationStatus = try systemCommandRunner.run(
-            executableURL: executableURL,
-            arguments: ["-suspend"]
-        )
-        guard terminationStatus == 0 else {
-            throw ActionExecutionError.systemCommandFailed(
-                executableURL: executableURL,
-                terminationStatus: terminationStatus
+    private func runShortcut(_ action: RunShortcutAction) throws {
+        let inputData: Data? = action.passClipboardText
+            ? pasteboardTextProvider()?.data(using: .utf8)
+            : nil
+        try systemCommandRunner.run(
+            SystemCommandRequest(
+                executableURL: Self.shortcutsExecutableURL,
+                arguments: ["run", action.shortcutName],
+                standardInput: inputData,
+                timeoutSeconds: 30
             )
+        )
+    }
+
+    private func runShellScript(_ action: ShellScriptAction) throws {
+        let components = action.shell
+            .split(whereSeparator: { $0.isWhitespace })
+            .map(String.init)
+        guard let executablePath = components.first, !executablePath.isEmpty else {
+            throw ActionExecutionError.invalidShellCommand(action.shell)
         }
+        let prefixArguments = Array(components.dropFirst())
+        try systemCommandRunner.run(
+            SystemCommandRequest(
+                executableURL: URL(fileURLWithPath: executablePath),
+                arguments: prefixArguments + ["-c", action.script],
+                timeoutSeconds: max(1, action.timeoutSeconds)
+            )
+        )
     }
 }
 
@@ -618,13 +713,68 @@ private struct NSWorkspaceOpener: WorkspaceOpening {
 }
 
 private struct ProcessSystemCommandRunner: SystemCommandRunning {
-    func run(executableURL: URL, arguments: [String]) throws -> Int32 {
-        let process = Process()
-        process.executableURL = executableURL
-        process.arguments = arguments
-        try process.run()
-        process.waitUntilExit()
-        return process.terminationStatus
+    private static let executionQueue = DispatchQueue(
+        label: "com.gestureflow.system-command-runner",
+        qos: .userInitiated,
+        attributes: .concurrent
+    )
+
+    func run(_ request: SystemCommandRequest) throws {
+        guard FileManager.default.isExecutableFile(atPath: request.executableURL.path) else {
+            throw ActionExecutionError.systemCommandFailed(
+                executableURL: request.executableURL,
+                terminationStatus: 127
+            )
+        }
+
+        Self.executionQueue.async {
+            let process = Process()
+            process.executableURL = request.executableURL
+            process.arguments = request.arguments
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+
+            let inputPipe: Pipe?
+            if request.standardInput != nil {
+                let pipe = Pipe()
+                process.standardInput = pipe
+                inputPipe = pipe
+            } else {
+                inputPipe = nil
+            }
+
+            do {
+                try process.run()
+            } catch {
+                print("[GestureFlow] 命令启动失败 path=\(request.executableURL.path) detail=\(error.localizedDescription)")
+                return
+            }
+
+            if let inputData = request.standardInput, let inputPipe {
+                inputPipe.fileHandleForWriting.write(inputData)
+                try? inputPipe.fileHandleForWriting.close()
+            }
+
+            var timeoutWorkItem: DispatchWorkItem?
+            if let timeoutSeconds = request.timeoutSeconds, timeoutSeconds > 0 {
+                let item = DispatchWorkItem {
+                    if process.isRunning {
+                        process.terminate()
+                    }
+                }
+                timeoutWorkItem = item
+                Self.executionQueue.asyncAfter(
+                    deadline: .now() + .seconds(timeoutSeconds),
+                    execute: item
+                )
+            }
+
+            process.waitUntilExit()
+            timeoutWorkItem?.cancel()
+            if process.terminationStatus != 0 {
+                print("[GestureFlow] 命令退出异常 path=\(request.executableURL.path) status=\(process.terminationStatus)")
+            }
+        }
     }
 }
 

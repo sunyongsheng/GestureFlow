@@ -197,4 +197,39 @@ enum L10nKey: String, CaseIterable {
     case errorConfigDirectoryInvalidContent
 
     case sliderValueFieldHelp
+
+    case gesturesColumnAction
+    case gesturesTriggerToggleToMiddleHelp
+    case gesturesTriggerToggleToRightHelp
+    case actionClickToConfigure
+    case actionTypeLabel
+    case actionTypeKeyboardShortcut
+    case actionTypeOpenApplication
+    case actionTypeOpenURL
+    case actionTypeSystemCommand
+    case actionTypeRunShortcut
+    case actionTypeShellScript
+    case actionShortcutReRecord
+    case actionApplicationChoose
+    case actionURLPlaceholder
+    case actionURLInvalid
+    case actionSystemCommandShowDesktop
+    case actionSystemCommandLockScreen
+    case actionSystemCommandMissionControl
+    case actionSystemCommandAppExpose
+    case actionSystemCommandLaunchpad
+    case actionRunShortcutPlaceholder
+    case actionRunShortcutPassClipboard
+    case actionRunShortcutLoading
+    case actionRunShortcutEmpty
+    case actionShellInterpreterLabel
+    case actionShellTimeoutLabel
+    case actionShellTimeoutSecondsFormat
+    case actionShellScriptPlaceholder
+    case actionShellExpandEditor
+    case actionShellEditorTitle
+    case actionShellEditorNote
+    case actionDone
+    case actionSave
+    case errorConfigureAction
 }

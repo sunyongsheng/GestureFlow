@@ -844,6 +844,32 @@ final class GestureEngineTests: XCTestCase {
         XCTAssertEqual(tap.stopCount, 1)
     }
 
+    func testUnderMouseExecutesTargetIndependentActionWithoutValidTargetProcess() {
+        let gesture = GestureDefinition(
+            name: "Mission Control",
+            trigger: .rightMouse,
+            signature: GestureSignature(tokens: [.right]),
+            action: .systemCommand(.missionControl)
+        )
+        let tap = SpyMouseEventTapController()
+        let actionExecutor = SpyActionExecutor()
+        var feedbacks: [GestureEngineFeedback] = []
+        let engine = makeEngine(
+            appConfiguration: AppConfiguration(isEnabled: true, gestureTargetApplication: .underMouse),
+            gestureConfiguration: GestureConfiguration(gestures: [gesture]),
+            eventTap: tap,
+            actionExecutor: actionExecutor,
+            feedbackHandler: { feedbacks.append($0) }
+        )
+
+        engine.start()
+        tap.onGestureBegan?(.rightMouse, GesturePoint(x: 0, y: 0), ResolvedGestureTarget(bundleIdentifier: nil, processIdentifier: nil))
+        tap.onGestureEnded?(.rightMouse, [GesturePoint(x: 0, y: 0), GesturePoint(x: 80, y: 0)])
+
+        XCTAssertEqual(actionExecutor.executedActions.map(\.action), [.systemCommand(.missionControl)])
+        XCTAssertEqual(feedbacks, [.recognized(trigger: .rightMouse, name: "Mission Control")])
+    }
+
     private func initialLiveFeedback(
         at point: GesturePoint,
         feedback: FeedbackConfiguration = .default

@@ -301,9 +301,9 @@ final class ActionExecutorTests: XCTestCase {
         wait(for: [delivered], timeout: 1)
     }
 
-    func testShowDesktopUsesCommandF3Shortcut() throws {
-        let keyEventPoster = SpyKeyboardEventPoster()
-        let executor = ActionExecutor(keyEventPoster: keyEventPoster)
+    func testShowDesktopRunsMissionControlWithArgument1() throws {
+        let commandRunner = SpySystemCommandRunner()
+        let executor = ActionExecutor(systemCommandRunner: commandRunner)
 
         try executor.execute(
             .systemCommand(.showDesktop),
@@ -313,17 +313,44 @@ final class ActionExecutorTests: XCTestCase {
         )
 
         XCTAssertEqual(
-            keyEventPoster.events,
+            commandRunner.requests,
             [
-                .init(keyCode: 99, flags: [.maskCommand], isKeyDown: true),
-                .init(keyCode: 99, flags: [.maskCommand], isKeyDown: false)
+                SystemCommandRequest(
+                    executableURL: URL(fileURLWithPath: "/System/Applications/Mission Control.app/Contents/MacOS/Mission Control"),
+                    arguments: ["1"],
+                    timeoutSeconds: 5
+                )
             ]
         )
     }
 
-    func testLockScreenRunsCGSessionSuspendCommand() throws {
+    func testMissionControlAndAppExposeRunMissionControlBinary() throws {
         let commandRunner = SpySystemCommandRunner()
         let executor = ActionExecutor(systemCommandRunner: commandRunner)
+
+        try executor.execute(.systemCommand(.missionControl))
+        try executor.execute(.systemCommand(.appExpose))
+
+        XCTAssertEqual(
+            commandRunner.requests,
+            [
+                SystemCommandRequest(
+                    executableURL: URL(fileURLWithPath: "/System/Applications/Mission Control.app/Contents/MacOS/Mission Control"),
+                    arguments: [],
+                    timeoutSeconds: 5
+                ),
+                SystemCommandRequest(
+                    executableURL: URL(fileURLWithPath: "/System/Applications/Mission Control.app/Contents/MacOS/Mission Control"),
+                    arguments: ["2"],
+                    timeoutSeconds: 5
+                )
+            ]
+        )
+    }
+
+    func testLockScreenPostsControlCommandQShortcut() throws {
+        let keyEventPoster = SpyKeyboardEventPoster()
+        let executor = ActionExecutor(keyEventPoster: keyEventPoster)
 
         try executor.execute(
             .systemCommand(.lockScreen),
@@ -333,13 +360,72 @@ final class ActionExecutorTests: XCTestCase {
         )
 
         XCTAssertEqual(
-            commandRunner.commands,
+            keyEventPoster.events,
             [
-                .init(
-                    executableURL: URL(
-                        fileURLWithPath: "/System/Library/CoreServices/Menu Extras/User.menu/Contents/Resources/CGSession"
-                    ),
-                    arguments: ["-suspend"]
+                .init(keyCode: 12, flags: [.maskControl, .maskCommand], isKeyDown: true),
+                .init(keyCode: 12, flags: [.maskControl, .maskCommand], isKeyDown: false)
+            ]
+        )
+    }
+
+    func testLaunchpadFallsBackToAppsApplicationWhenLaunchpadMissing() throws {
+        let workspace = SpyWorkspaceOpener()
+        let executor = ActionExecutor(
+            workspaceOpener: workspace,
+            fileExists: { _ in false }
+        )
+
+        try executor.execute(.systemCommand(.launchpad))
+
+        XCTAssertEqual(
+            workspace.openedApplicationURLs,
+            [URL(fileURLWithPath: "/System/Applications/Apps.app")]
+        )
+    }
+
+    func testRunShortcutInvokesShortcutsCLIAndOptionallyPassesClipboard() throws {
+        let commandRunner = SpySystemCommandRunner()
+        let executor = ActionExecutor(
+            systemCommandRunner: commandRunner,
+            pasteboardTextProvider: { "hello" }
+        )
+
+        try executor.execute(.runShortcut(RunShortcutAction(shortcutName: "Translate", passClipboardText: true)))
+
+        XCTAssertEqual(
+            commandRunner.requests,
+            [
+                SystemCommandRequest(
+                    executableURL: URL(fileURLWithPath: "/usr/bin/shortcuts"),
+                    arguments: ["run", "Translate"],
+                    standardInput: Data("hello".utf8),
+                    timeoutSeconds: 30
+                )
+            ]
+        )
+    }
+
+    func testShellScriptSplitsInterpreterAndPassesTimeout() throws {
+        let commandRunner = SpySystemCommandRunner()
+        let executor = ActionExecutor(systemCommandRunner: commandRunner)
+
+        try executor.execute(
+            .shellScript(
+                ShellScriptAction(
+                    shell: "/usr/bin/env python3",
+                    script: "print(1)",
+                    timeoutSeconds: 15
+                )
+            )
+        )
+
+        XCTAssertEqual(
+            commandRunner.requests,
+            [
+                SystemCommandRequest(
+                    executableURL: URL(fileURLWithPath: "/usr/bin/env"),
+                    arguments: ["python3", "-c", "print(1)"],
+                    timeoutSeconds: 15
                 )
             ]
         )
@@ -455,15 +541,9 @@ private final class ManualActivationWaiter: TargetActivationWaiting {
 }
 
 private final class SpySystemCommandRunner: SystemCommandRunning {
-    struct Command: Equatable {
-        var executableURL: URL
-        var arguments: [String]
-    }
+    private(set) var requests: [SystemCommandRequest] = []
 
-    private(set) var commands: [Command] = []
-
-    func run(executableURL: URL, arguments: [String]) throws -> Int32 {
-        commands.append(Command(executableURL: executableURL, arguments: arguments))
-        return 0
+    func run(_ request: SystemCommandRequest) throws {
+        requests.append(request)
     }
 }

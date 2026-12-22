@@ -187,7 +187,9 @@ final class GestureEngine {
         )
         let matchedGesture = match.gesture
 
-        if targetPolicy == .underMouse, !resolvedTarget.isValid {
+        let requiresTargetApplication = matchedGesture?.action.requiresTargetApplication ?? true
+
+        if targetPolicy == .underMouse, requiresTargetApplication, !resolvedTarget.isValid {
             let overlayCompletion: GestureOverlayCompletion = if let matchedGesture {
                 .targetNotFound(
                     gestureID: matchedGesture.id,
@@ -212,7 +214,7 @@ final class GestureEngine {
             return
         }
 
-        guard gesture.shortcut.isRecorded else {
+        guard gesture.action.isConfigured else {
             reportGestureFailure(
                 overlayCompletion: .shortcutNotConfigured(
                     gestureID: gesture.id,
@@ -220,31 +222,37 @@ final class GestureEngine {
                 ),
                 trigger: trigger,
                 signature: signature,
-                message: "Shortcut is not configured",
+                message: "Action is not configured",
                 at: completionPoint
             )
             return
         }
 
-        guard let targetProcessIdentifier = resolvedTarget.processIdentifier else {
-            reportGestureFailure(
-                overlayCompletion: .deliveryFailed(
-                    gestureID: gesture.id,
-                    storedName: gesture.name
-                ),
-                trigger: trigger,
-                signature: signature,
-                message: AppServices.localization.string(.engineTargetDeliveryFailed),
-                at: completionPoint
-            )
-            return
+        let targetProcessIdentifier: pid_t?
+        if gesture.action.requiresTargetApplication {
+            guard let resolvedPID = resolvedTarget.processIdentifier else {
+                reportGestureFailure(
+                    overlayCompletion: .deliveryFailed(
+                        gestureID: gesture.id,
+                        storedName: gesture.name
+                    ),
+                    trigger: trigger,
+                    signature: signature,
+                    message: AppServices.localization.string(.engineTargetDeliveryFailed),
+                    at: completionPoint
+                )
+                return
+            }
+            targetProcessIdentifier = resolvedPID
+        } else {
+            targetProcessIdentifier = resolvedTarget.processIdentifier
         }
 
         let gestureOrigin = points.first.map { CGPoint(x: $0.x, y: $0.y) }
 
         do {
             try actionExecutor.execute(
-                .keyboardShortcut(gesture.shortcut),
+                gesture.action,
                 targetProcessIdentifier: targetProcessIdentifier,
                 targetBundleIdentifier: resolvedTarget.bundleIdentifier,
                 gestureOriginScreenPoint: gestureOrigin

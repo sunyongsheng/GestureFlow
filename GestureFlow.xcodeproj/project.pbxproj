@@ -127,6 +127,8 @@
 		BC0000000000000000000020 /* SettingsWindowFrontmostPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000020 /* SettingsWindowFrontmostPresenter.swift */; };
 		BC0000000000000000000021 /* SettingsWindowOpener.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000021 /* SettingsWindowOpener.swift */; };
 		BC0000000000000000000022 /* IgnoredApplicationsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000022 /* IgnoredApplicationsSettingsView.swift */; };
+		BC0000000000000000000023 /* GestureTriggerButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000023 /* GestureTriggerButton.swift */; };
+		BC0000000000000000000024 /* GestureActionPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000024 /* GestureActionPicker.swift */; };
 		BD0000000000000000000001 /* LocalizationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0000000000000000000001 /* LocalizationManager.swift */; };
 		BD0000000000000000000002 /* L10nKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0000000000000000000002 /* L10nKey.swift */; };
 		BD0000000000000000000003 /* L10nTables.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0000000000000000000003 /* L10nTables.swift */; };
@@ -352,6 +354,8 @@
 		AC0000000000000000000020 /* SettingsWindowFrontmostPresenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsWindowFrontmostPresenter.swift; sourceTree = "<group>"; };
 		AC0000000000000000000021 /* SettingsWindowOpener.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsWindowOpener.swift; sourceTree = "<group>"; };
 		AC0000000000000000000022 /* IgnoredApplicationsSettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IgnoredApplicationsSettingsView.swift; sourceTree = "<group>"; };
+		AC0000000000000000000023 /* GestureTriggerButton.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GestureTriggerButton.swift; sourceTree = "<group>"; };
+		AC0000000000000000000024 /* GestureActionPicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GestureActionPicker.swift; sourceTree = "<group>"; };
 		ACAFB5E787DBF9E568E41C90 /* AppPresentationController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppPresentationController.swift; sourceTree = "<group>"; };
 		AD0000000000000000000001 /* LocalizationManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocalizationManager.swift; sourceTree = "<group>"; };
 		AD0000000000000000000002 /* L10nKey.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = L10nKey.swift; sourceTree = "<group>"; };
@@ -825,6 +829,8 @@
 				AC0000000000000000000012 /* GestureSignaturePreview.swift */,
 				AC0000000000000000000013 /* GestureSignatureRecordingSheet.swift */,
 				AC0000000000000000000014 /* GestureSignatureRecordingView.swift */,
+				AC0000000000000000000023 /* GestureTriggerButton.swift */,
+				AC0000000000000000000024 /* GestureActionPicker.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -1301,6 +1307,8 @@
 				BC000000000000000000000D /* GestureShortcutRecorder.swift in Sources */,
 				BC0000000000000000000010 /* GestureShortcutTagView.swift in Sources */,
 				BC0000000000000000000011 /* GestureSignaturePicker.swift in Sources */,
+				BC0000000000000000000023 /* GestureTriggerButton.swift in Sources */,
+				BC0000000000000000000024 /* GestureActionPicker.swift in Sources */,
 				BC0000000000000000000012 /* GestureSignaturePreview.swift in Sources */,
 				BC0000000000000000000013 /* GestureSignatureRecordingSheet.swift in Sources */,
 				BC0000000000000000000014 /* GestureSignatureRecordingView.swift in Sources */,

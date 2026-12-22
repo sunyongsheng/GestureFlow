@@ -17,6 +17,7 @@ struct MainSettingsView: View {
         .navigationSplitViewStyle(.balanced)
         .navigationTitle("")
         .toolbar(removing: .sidebarToggle)
+        .toolbarBackground(.hidden, for: .windowToolbar)
         .frame(
             minWidth: SettingsWindowMetrics.minimumContentSize.width,
             minHeight: SettingsWindowMetrics.minimumContentSize.height
@@ -33,7 +34,7 @@ struct MainSettingsView: View {
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .safeAreaPadding(.top)
-        .navigationSplitViewColumnWidth(min: 140, ideal: 180, max: 240)
+        .navigationSplitViewColumnWidth(min: 164, ideal: 180, max: 240)
     }
 
     private var detailContent: some View {

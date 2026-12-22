@@ -44,6 +44,7 @@ final class SettingsViewModel: ObservableObject {
     private let setAutomaticUpdateEnabledAction: (Bool) -> Void
     private let checkForUpdatesAction: () -> Void
     private let openApplicationPanel: () -> URL?
+    private let installedShortcutNamesLoader: (@escaping ([String]) -> Void) -> Void
     let pauseGestureRecognition: () -> Void
     let resumeGestureRecognition: () -> Void
 
@@ -71,6 +72,7 @@ final class SettingsViewModel: ObservableObject {
         setAutomaticUpdateEnabled: @escaping (Bool) -> Void = { _ in },
         checkForUpdates: @escaping () -> Void = {},
         openApplicationPanel: @escaping () -> URL? = SettingsViewModel.defaultOpenApplicationPanel,
+        installedShortcutNamesLoader: @escaping (@escaping ([String]) -> Void) -> Void = SettingsViewModel.defaultLoadInstalledShortcutNames,
         pauseGestureRecognition: @escaping () -> Void,
         resumeGestureRecognition: @escaping () -> Void
     ) {
@@ -99,6 +101,7 @@ final class SettingsViewModel: ObservableObject {
         self.setAutomaticUpdateEnabledAction = setAutomaticUpdateEnabled
         self.checkForUpdatesAction = checkForUpdates
         self.openApplicationPanel = openApplicationPanel
+        self.installedShortcutNamesLoader = installedShortcutNamesLoader
         self.pauseGestureRecognition = pauseGestureRecognition
         self.resumeGestureRecognition = resumeGestureRecognition
         syncGestureMergeConflicts(conflictingGestureIDs)
@@ -249,8 +252,13 @@ final class SettingsViewModel: ObservableObject {
             return
         }
 
-        guard gesture.shortcut.isRecorded else {
-            gestureSaveErrorMessage = localizationManager.string(.errorRecordShortcut)
+        guard gesture.action.isConfigured else {
+            switch gesture.action {
+            case .keyboardShortcut:
+                gestureSaveErrorMessage = localizationManager.string(.errorRecordShortcut)
+            case .openApplication, .openURL, .systemCommand, .runShortcut, .shellScript:
+                gestureSaveErrorMessage = localizationManager.string(.errorConfigureAction)
+            }
             return
         }
 
@@ -258,6 +266,39 @@ final class SettingsViewModel: ObservableObject {
         if gestureSaveErrorMessage == nil {
             unsavedGestureIDs.remove(id)
         }
+    }
+
+    var availableApplicationsForActionPicker: [(bundleIdentifier: String, name: String)] {
+        var seen = Set<String>()
+        let ownBundleIdentifier = Bundle.main.bundleIdentifier
+        return NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular }
+            .compactMap { application -> (bundleIdentifier: String, name: String)? in
+                guard let bundleIdentifier = application.bundleIdentifier,
+                      bundleIdentifier != ownBundleIdentifier,
+                      seen.insert(bundleIdentifier).inserted else {
+                    return nil
+                }
+                let name = application.localizedName?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let resolvedName = (name?.isEmpty == false) ? name! : Self.displayName(forBundleIdentifier: bundleIdentifier)
+                return (bundleIdentifier, resolvedName)
+            }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    func pickApplicationBundleIdentifierFromPanel() -> String? {
+        guard let applicationURL = openApplicationPanel() else {
+            return nil
+        }
+        guard let bundleIdentifier = Bundle(url: applicationURL)?.bundleIdentifier else {
+            gestureSaveErrorMessage = localizationManager.string(.errorBundleIdentifierUnreadable)
+            return nil
+        }
+        return bundleIdentifier
+    }
+
+    func loadInstalledShortcutNames(completion: @escaping ([String]) -> Void) {
+        installedShortcutNamesLoader(completion)
     }
 
     func updateFeedback(_ update: (inout FeedbackConfiguration) -> Void) {
@@ -550,6 +591,34 @@ final class SettingsViewModel: ObservableObject {
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.application]
         return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    private static func defaultLoadInstalledShortcutNames(completion: @escaping ([String]) -> Void) {
+        let executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
+        guard FileManager.default.isExecutableFile(atPath: executableURL.path) else {
+            DispatchQueue.main.async { completion([]) }
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let process = Process()
+            let outputPipe = Pipe()
+            process.executableURL = executableURL
+            process.arguments = ["list"]
+            process.standardOutput = outputPipe
+            process.standardError = FileHandle.nullDevice
+            do {
+                try process.run()
+                let data = outputPipe.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                let names = String(data: data, encoding: .utf8)?
+                    .split(whereSeparator: \.isNewline)
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty } ?? []
+                DispatchQueue.main.async { completion(names) }
+            } catch {
+                DispatchQueue.main.async { completion([]) }
+            }
+        }
     }
 
     static func displayName(forBundleIdentifier bundleIdentifier: String) -> String {

@@ -1,29 +1,80 @@
+import AppKit
 import SwiftUI
 import GestureFlowCore
 
 struct GestureSettingsView: View {
     @ObservedObject var viewModel: SettingsViewModel
     @EnvironmentObject private var l10n: LocalizationManager
-    @State private var recordingGestureID: UUID?
+    @State private var actionPopoverGestureID: UUID?
     @State private var selectedGestureIDs = Set<GestureDefinition.ID>()
     @State private var nameEditDrafts: [UUID: String] = [:]
     @State private var editingGestureID: UUID?
     @State private var isRestoreDefaultsConfirmationPresented = false
+    @State private var applicationListWidth: CGFloat = 170
+    @State private var dragStartApplicationListWidth: CGFloat?
+    @State private var rowContentWidth: CGFloat = 0
     @FocusState private var focusedNameGestureID: UUID?
 
+    private let minApplicationListWidth: CGFloat = 140
+    private let maxApplicationListWidth: CGFloat = 240
+
     var body: some View {
-        HSplitView {
+        HStack(spacing: 0) {
             applicationList
+            splitResizeHandle
             gestureList
         }
     }
 
+    private var splitResizeHandle: some View {
+        Color.clear
+            .frame(width: 12)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                if hovering {
+                    NSCursor.resizeLeftRight.push()
+                } else {
+                    NSCursor.pop()
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { value in
+                        let baseWidth = dragStartApplicationListWidth ?? applicationListWidth
+                        if dragStartApplicationListWidth == nil {
+                            dragStartApplicationListWidth = applicationListWidth
+                        }
+                        let proposed = baseWidth + value.translation.width
+                        applicationListWidth = min(max(proposed, minApplicationListWidth), maxApplicationListWidth)
+                    }
+                    .onEnded { _ in
+                        dragStartApplicationListWidth = nil
+                    }
+            )
+    }
+
     private var applicationList: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(l10n.string(.gesturesApplicationsLabel))
-                .font(.headline)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(l10n.string(.gesturesApplicationsLabel))
+                    .font(.headline)
+
+                Spacer()
+
+                Button {
+                    viewModel.addApplicationFromPanel()
+                } label: {
+                    Image(systemName: "plus")
+                        .frame(height: 12)
+                }
+                .help(l10n.string(.gesturesAddApplication))
+                .accessibilityLabel(l10n.string(.gesturesAddApplication))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+
+            Divider()
 
             List(selection: $viewModel.selectedApplicationScope) {
                 Text(l10n.string(.gesturesGlobalScope))
@@ -45,15 +96,16 @@ struct GestureSettingsView: View {
                 }
             }
             .listStyle(.inset)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-
-            Button {
-                viewModel.addApplicationFromPanel()
-            } label: {
-                Label(l10n.string(.gesturesAddApplication), systemImage: "plus")
-            }
+            .scrollContentBackground(.hidden)
         }
-        .frame(minWidth: 120, idealWidth: 150, maxWidth: 260, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(nsColor: .controlBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+        )
+        .frame(width: applicationListWidth)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func applicationScopeRow(
@@ -79,7 +131,7 @@ struct GestureSettingsView: View {
     }
 
     private var gestureList: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(scopeTitle)
                     .font(.headline)
@@ -95,7 +147,7 @@ struct GestureSettingsView: View {
                     commitEditingGestureIfNeeded(leaving: nil)
                     let newGestureID = viewModel.addGesture()
                     activateGestureEditing(newGestureID)
-                    focusedNameGestureID = newGestureID
+                    actionPopoverGestureID = newGestureID
                 } label: {
                     Image(systemName: "plus")
                         .frame(height: 12)
@@ -112,17 +164,22 @@ struct GestureSettingsView: View {
                 .disabled(selectedGestureIDs.isEmpty)
             }
             .padding(.horizontal, 12)
+            .padding(.vertical, 9)
 
             if let gestureSaveErrorMessage = viewModel.gestureSaveErrorMessage {
                 Text(gestureSaveErrorMessage)
                     .font(.caption)
                     .foregroundColor(.red)
                     .padding(.horizontal, 12)
+                    .padding(.bottom, 6)
             }
 
             VStack(spacing: 0) {
                 gestureListHeader
-                    .padding(.horizontal, 12)
+                    .frame(width: rowContentWidth > 0 ? rowContentWidth : nil)
+                    .padding(.leading, 12)
+                    .padding(.trailing, rowContentWidth > 0 ? 0 : 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 6)
 
                 Divider()
@@ -135,11 +192,17 @@ struct GestureSettingsView: View {
             }
             .layoutPriority(1)
         }
+        .onPreferenceChange(GestureRowWidthPreferenceKey.self) { width in
+            if width > 0 {
+                rowContentWidth = width
+            }
+        }
         .onChange(of: selectedGestureIDs) { _, _ in
             commitEditingGestureIfNeeded(leaving: selectedGestureIDs.first)
         }
         .onChange(of: viewModel.selectedApplicationScope) { _, _ in
             commitEditingGestureIfNeeded(leaving: nil)
+            actionPopoverGestureID = nil
             selectedGestureIDs.removeAll()
         }
         .onChange(of: focusedNameGestureID) { previousFocus, newFocus in
@@ -158,6 +221,11 @@ struct GestureSettingsView: View {
         }
         .background(Color(nsColor: .controlBackgroundColor))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+        )
+        .frame(minWidth: 412)
         .confirmationDialog(
             l10n.string(.gesturesRestoreDefaultsAlertTitle),
             isPresented: $isRestoreDefaultsConfirmationPresented,
@@ -178,22 +246,26 @@ struct GestureSettingsView: View {
         focusedNameGestureID = nil
         selectedGestureIDs.removeAll()
         nameEditDrafts.removeAll()
-        recordingGestureID = nil
+        actionPopoverGestureID = nil
     }
 
     private var gestureListHeader: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(l10n.string(.gesturesColumnName))
-                .frame(minWidth: 100, maxWidth: 140, alignment: .leading)
+                .lineLimit(1)
+                .frame(minWidth: 84, maxWidth: .infinity, alignment: .leading)
             Text(l10n.string(.gesturesColumnSignature))
-                .frame(width: 72, alignment: .leading)
+                .lineLimit(1)
+                .frame(width: 56, alignment: .leading)
             Text(l10n.string(.gesturesColumnTrigger))
-                .frame(width: 80, alignment: .leading)
-            Text(l10n.string(.gesturesColumnShortcut))
-                .frame(minWidth: 96, maxWidth: 160, alignment: .leading)
+                .lineLimit(1)
+                .frame(width: 44, alignment: .center)
+            Text(l10n.string(.gesturesColumnAction))
+                .lineLimit(1)
+                .frame(minWidth: 96, maxWidth: 260, alignment: .leading)
             Text(l10n.string(.gesturesColumnEnabled))
-                .frame(width: 44, alignment: .leading)
-            Spacer(minLength: 0)
+                .lineLimit(1)
+                .frame(width: 56, alignment: .center)
         }
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -201,35 +273,49 @@ struct GestureSettingsView: View {
 
     private func gestureListRow(for gesture: GestureDefinition) -> some View {
         let isConflicting = viewModel.conflictingGestureIDs.contains(gesture.id)
-        return HStack(alignment: .center, spacing: 12) {
-            nameCell(for: gesture)
-                .frame(minWidth: 100, maxWidth: 140, alignment: .leading)
+        let isFirstRow = gesture.id == scopedGestures.first?.id
+        return HStack(alignment: .center, spacing: 8) {
+            HStack(spacing: 4) {
+                nameCell(for: gesture)
+                if isConflicting {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .help(viewModel.gestureSaveErrorMessage ?? "")
+                }
+            }
+            .frame(minWidth: 84, maxWidth: .infinity, alignment: .leading)
 
             signatureCell(for: gesture)
-                .frame(width: 72, alignment: .leading)
+                .frame(width: 56, alignment: .leading)
 
             triggerCell(for: gesture)
-                .frame(width: 80, alignment: .leading)
+                .frame(width: 44, alignment: .center)
 
-            shortcutCell(for: gesture)
-                .frame(minWidth: 96, maxWidth: 160, alignment: .leading)
+            actionCell(for: gesture)
+                .frame(minWidth: 96, maxWidth: 260, alignment: .leading)
 
             Toggle(
                 "",
                 isOn: enabledBinding(for: gesture)
             )
             .labelsHidden()
-            .frame(width: 44, alignment: .leading)
-
-            Spacer(minLength: 0)
-
-            if isConflicting {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
-                    .help(viewModel.gestureSaveErrorMessage ?? "")
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .fixedSize()
+            .frame(width: 56, alignment: .center)
+        }
+        .background {
+            if isFirstRow {
+                GeometryReader { proxy in
+                    Color.clear.preference(
+                        key: GestureRowWidthPreferenceKey.self,
+                        value: proxy.size.width
+                    )
+                }
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 5)
         .contentShape(Rectangle())
         .listRowBackground(isConflicting ? Color(nsColor: .systemRed).opacity(0.10) : nil)
         .onTapGesture {
@@ -308,7 +394,7 @@ struct GestureSettingsView: View {
             onPauseGestureRecognition: viewModel.pauseGestureRecognition,
             onResumeGestureRecognition: viewModel.resumeGestureRecognition
         )
-        .frame(width: 72, alignment: .leading)
+        .frame(width: 56, alignment: .leading)
         .simultaneousGesture(
             TapGesture().onEnded {
                 commitFocusedNameEditing(for: gesture.id)
@@ -324,47 +410,52 @@ struct GestureSettingsView: View {
     }
 
     private func triggerCell(for gesture: GestureDefinition) -> some View {
-        Picker("", selection: triggerBinding(for: gesture)) {
-            Text(l10n.string(.gesturesTriggerRightMouse)).tag(GestureTrigger.rightMouse)
-            Text(l10n.string(.gesturesTriggerMiddleMouse)).tag(GestureTrigger.middleMouse)
+        let currentTrigger = viewModel.gestureConfiguration.gestures
+            .first(where: { $0.id == gesture.id })?.trigger ?? gesture.trigger
+        return GestureTriggerButton(trigger: currentTrigger) {
+            commitFocusedNameEditing(for: gesture.id)
+            activateGestureEditing(gesture.id)
+            let nextTrigger: GestureTrigger = (currentTrigger == .rightMouse) ? .middleMouse : .rightMouse
+            viewModel.stageGestureUpdate(id: gesture.id) { $0.trigger = nextTrigger }
+            viewModel.commitGesture(id: gesture.id)
         }
-        .labelsHidden()
-        .frame(maxWidth: .infinity)
     }
 
-    private func shortcutCell(for gesture: GestureDefinition) -> some View {
-        ZStack {
-            Button {
+    private func actionCell(for gesture: GestureDefinition) -> some View {
+        GestureActionPicker(
+            action: gestureAction(for: gesture),
+            availableApplications: viewModel.availableApplicationsForActionPicker,
+            displayNameForBundleIdentifier: { viewModel.displayName(for: $0) },
+            onPickApplicationFromPanel: { viewModel.pickApplicationBundleIdentifierFromPanel() },
+            onLoadInstalledShortcuts: { viewModel.loadInstalledShortcutNames(completion: $0) },
+            onCommitAction: { newAction in
+                viewModel.stageGestureUpdate(id: gesture.id) { $0.action = newAction }
+                viewModel.commitGesture(id: gesture.id)
+            },
+            onPopoverWillOpen: {
                 commitFocusedNameEditing(for: gesture.id)
                 activateGestureEditing(gesture.id)
-                recordingGestureID = gesture.id
-            } label: {
-                GestureShortcutTagsView(
-                    shortcut: gestureShortcut(for: gesture),
-                    isRecording: recordingGestureID == gesture.id
-                )
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .buttonStyle(.plain)
-
-            GestureShortcutRecorder(
-                isRecording: recordingGestureID == gesture.id,
-                onCapture: { shortcut in
-                    viewModel.stageGestureUpdate(id: gesture.id) { $0.shortcut = shortcut }
-                    recordingGestureID = nil
-                    viewModel.commitGesture(id: gesture.id)
-                },
-                onCancel: {
-                    recordingGestureID = nil
-                }
-            )
-            .frame(width: 0, height: 0)
-        }
+            },
+            isPopoverPresented: actionPopoverBinding(for: gesture.id)
+        )
     }
 
-    private func gestureShortcut(for gesture: GestureDefinition) -> KeyboardShortcutAction {
-        viewModel.gestureConfiguration.gestures.first(where: { $0.id == gesture.id })?.shortcut
-            ?? gesture.shortcut
+    private func actionPopoverBinding(for gestureID: UUID) -> Binding<Bool> {
+        Binding(
+            get: { actionPopoverGestureID == gestureID },
+            set: { isPresented in
+                if isPresented {
+                    actionPopoverGestureID = gestureID
+                } else if actionPopoverGestureID == gestureID {
+                    actionPopoverGestureID = nil
+                }
+            }
+        )
+    }
+
+    private func gestureAction(for gesture: GestureDefinition) -> GestureAction {
+        viewModel.gestureConfiguration.gestures.first(where: { $0.id == gesture.id })?.action
+            ?? gesture.action
     }
 
     private func commitNameDraft(for gestureID: UUID) {
@@ -424,6 +515,10 @@ struct GestureSettingsView: View {
             commitEditingGestureIfNeeded(leaving: nil)
         }
 
+        if let openID = actionPopoverGestureID, selectedGestureIDs.contains(openID) {
+            actionPopoverGestureID = nil
+        }
+
         viewModel.deleteGestures(withIDs: selectedGestureIDs)
         selectedGestureIDs.removeAll()
     }
@@ -442,20 +537,6 @@ struct GestureSettingsView: View {
         )
     }
 
-    private func triggerBinding(for gesture: GestureDefinition) -> Binding<GestureTrigger> {
-        Binding(
-            get: {
-                viewModel.gestureConfiguration.gestures.first(where: { $0.id == gesture.id })?.trigger
-                    ?? gesture.trigger
-            },
-            set: { newValue in
-                commitFocusedNameEditing(for: gesture.id)
-                activateGestureEditing(gesture.id)
-                viewModel.stageGestureUpdate(id: gesture.id) { $0.trigger = newValue }
-            }
-        )
-    }
-
     private func enabledBinding(for gesture: GestureDefinition) -> Binding<Bool> {
         Binding(
             get: {
@@ -468,5 +549,16 @@ struct GestureSettingsView: View {
                 viewModel.stageGestureUpdate(id: gesture.id) { $0.isEnabled = newValue }
             }
         )
+    }
+}
+
+private struct GestureRowWidthPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0 {
+            value = next
+        }
     }
 }
