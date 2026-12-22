@@ -118,7 +118,8 @@ These are hard-won lessons from past bugs. Violating them will re-introduce issu
 - **README files come in pairs** — `README.md` (Chinese) and `README.en.md` (English). Any content change must be applied to both files.
 - **When adding a source or test file**, also register it in `GestureFlow.xcodeproj/project.pbxproj`. The Xcode project lists files explicitly while SwiftPM picks them up automatically, so a missing entry only breaks the Xcode/CI build. `Scripts/validate_xcode_and_spm.sh` builds and tests both.
 - **When adding a user-facing string**, add the `L10nKey` case and an entry in every `Localization/Tables/L10nStrings*.swift` table (`L10nTablesCompletenessTests` fails otherwise).
-- **Releases** follow `.claude/skills/release-gestureflow` (version bump, CHANGELOG drafted for user confirmation, `release/vX.Y.Z` tag).
+- **Releases** follow `.agents/skills/release-apple`. The workflow confirms the version and changelog before creating a local release commit and `release/vX.Y.Z` tag. Push only when explicitly requested; pushing the tag triggers the release workflow.
+- **Release notes** require matching `## [X.Y.Z] - YYYY-MM-DD` sections in `CHANGELOG.en-US.md` and `CHANGELOG.zh-Hans.md`. Confirm both together and pass both files to `release.sh` with separate `--include` arguments. `bash Scripts/release-apple-validate.sh X.Y.Z` checks both files. GitHub Release uses the English entry; Sparkle selects a localized entry from the appcast.
 
 ## Building & Testing
 

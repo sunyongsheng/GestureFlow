@@ -41,6 +41,11 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Releasing version: $VERSION (tag: $TAG)"
 
+      - name: Validate localized release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bash Scripts/release-apple-validate.sh "$VERSION" --output-dir "$RUNNER_TEMP/release-notes"
+
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 
@@ -77,30 +82,6 @@ jobs:
           : "${KEYCHAIN_PASSWORD:?KEYCHAIN_PASSWORD secret is required}"
           Scripts/package_release.sh "${{ steps.version.outputs.version }}"
 
-      - name: Extract release notes for appcast
-        id: release_notes
-        run: |
-          set -euo pipefail
-          VERSION="${{ steps.version.outputs.version }}"
-          NOTES_FILE="dist/release-notes.md"
-          mkdir -p dist
-
-          if [ -f CHANGELOG.md ]; then
-            awk -v ver="$VERSION" '
-              BEGIN { found = 0 }
-              /^## \[/ {
-                if (found) { exit }
-                if ($0 ~ ("\\[" ver "\\]")) { found = 1; next }
-              }
-              found { print }
-            ' CHANGELOG.md > "$NOTES_FILE"
-          fi
-
-          if [ ! -s "$NOTES_FILE" ]; then
-            rm -f "$NOTES_FILE"
-          fi
-          echo "notes_file=${NOTES_FILE}" >> "$GITHUB_OUTPUT"
-
       - name: Generate Sparkle appcast
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
@@ -109,7 +90,6 @@ jobs:
           VERSION="${{ steps.version.outputs.version }}"
           ZIP="dist/GestureFlow-${VERSION}-macos.zip"
           APPCAST="dist/appcast.xml"
-          NOTES_FILE="${{ steps.release_notes.outputs.notes_file }}"
 
           SPARKLE_DIR="${RUNNER_TEMP}/sparkle"
           mkdir -p "${SPARKLE_DIR}"
@@ -129,11 +109,8 @@ jobs:
             exit 1
           fi
 
-          NOTES_ARG=""
-          if [ -f "${NOTES_FILE}" ]; then
-            NOTES_ARG="${NOTES_FILE}"
-          fi
-          Scripts/generate_appcast.sh "${VERSION}" "${ZIP}" "${ED_SIGNATURE}" "${APPCAST}" ${NOTES_ARG}
+          Scripts/generate_appcast.sh "${VERSION}" "${ZIP}" "${ED_SIGNATURE}" "${APPCAST}" \
+            --localized-notes-dir "$RUNNER_TEMP/release-notes"
           rm -rf "${SPARKLE_DIR}" ed_private_key.pem sparkle.tar.xz
 
       - name: Upload artifact
@@ -170,24 +147,14 @@ jobs:
           VERSION="${{ needs.build.outputs.version }}"
           NOTES_FILE="release-notes.md"
 
-          if [ -f CHANGELOG.md ]; then
-            awk -v ver="$VERSION" '
-              BEGIN { found = 0 }
-              /^## \[/ {
-                if (found) { exit }
-                if ($0 ~ ("\\[" ver "\\]")) { found = 1; next }
-              }
-              found { print }
-            ' CHANGELOG.md > "$NOTES_FILE"
-          fi
-
-          if [ ! -s "$NOTES_FILE" ]; then
-            {
-              echo "Release v${VERSION}"
-              echo
-              echo "_See commit history for details._"
-            } > "$NOTES_FILE"
-          fi
+          awk -v ver="$VERSION" '
+            $1 == "##" {
+              if (found) { exit }
+              if (($2 == "[" ver "]" || $2 == ver) && $3 == "-") { found = 1; next }
+            }
+            found { print }
+          ' CHANGELOG.en-US.md > "$NOTES_FILE"
+          test -s "$NOTES_FILE"
 
           echo "---- release notes ----"
           cat "$NOTES_FILE"

@@ -3,11 +3,13 @@
 # Generate a Sparkle appcast.xml for a signed release zip.
 #
 # Usage:
-#   Scripts/generate_appcast.sh <version> <zip-path> <ed-signature> <output-appcast-path> [release-notes-file]
+#   Scripts/generate_appcast.sh <version> <zip-path> <ed-signature> <output-appcast-path> [release-notes-file | --localized-notes-dir DIR]
 #
 # <ed-signature> is the base64 EdDSA string from sign_update output.
 # [release-notes-file] is an optional path to a Markdown file whose content will be
 # embedded as HTML <description> so Sparkle displays it in the update dialog.
+# --localized-notes-dir reads the validated WhatToTest.en-US.txt and
+# WhatToTest.zh-Hans.txt files and embeds one description per language.
 #
 set -euo pipefail
 
@@ -16,6 +18,18 @@ ZIP_PATH="${2:?}"
 ED_SIGNATURE="${3:?}"
 OUTPUT_PATH="${4:?}"
 RELEASE_NOTES_FILE="${5:-}"
+LOCALIZED_NOTES_DIR=""
+NOTE_LOCALES=(en-US zh-Hans)
+if [[ "$RELEASE_NOTES_FILE" == --localized-notes-dir ]]; then
+    LOCALIZED_NOTES_DIR="${6:?--localized-notes-dir requires a directory}"
+    for locale in "${NOTE_LOCALES[@]}"; do
+        notes_path="${LOCALIZED_NOTES_DIR}/WhatToTest.${locale}.txt"
+        if [[ ! -s "$notes_path" ]]; then
+            echo "error: missing or empty release notes: $notes_path" >&2
+            exit 1
+        fi
+    done
+fi
 
 ARTIFACT_NAME="$(basename "${ZIP_PATH}")"
 ZIP_LENGTH="$(wc -c < "${ZIP_PATH}" | tr -d ' ')"
@@ -36,24 +50,20 @@ if [[ -z "${BUILD_VERSION}" ]]; then
     exit 1
 fi
 
-# Convert markdown bullet list to HTML for Sparkle's release notes viewer.
-DESCRIPTION_BLOCK=""
-if [[ -n "${RELEASE_NOTES_FILE}" && -s "${RELEASE_NOTES_FILE}" ]]; then
-    HTML_ITEMS=""
-    while IFS= read -r line; do
-        # Strip leading "- " and convert to <li>
-        item="${line#- }"
-        if [[ -n "${item}" ]]; then
-            HTML_ITEMS="${HTML_ITEMS}        <li>${item}</li>
-"
-        fi
-    done < "${RELEASE_NOTES_FILE}"
-
-    if [[ -n "${HTML_ITEMS}" ]]; then
-        DESCRIPTION_BLOCK="      <description><![CDATA[<ul>
-${HTML_ITEMS}      </ul>]]></description>"
-    fi
-fi
+write_release_notes() {
+    local notes_path="$1" language_attribute="$2"
+    awk -v language_attribute="$language_attribute" '
+        NF {
+            if (!count++) printf "      <description%s><![CDATA[<ul>\n", language_attribute
+            sub(/^- /, "")
+            gsub(/&/, "\\&amp;")
+            gsub(/</, "\\&lt;")
+            gsub(/>/, "\\&gt;")
+            printf "        <li>%s</li>\n", $0
+        }
+        END { if (count) print "      </ul>]]></description>" }
+    ' "$notes_path"
+}
 
 {
     cat <<EOF
@@ -66,8 +76,12 @@ fi
       <sparkle:version>${BUILD_VERSION}</sparkle:version>
       <sparkle:shortVersionString>${VERSION}</sparkle:shortVersionString>
 EOF
-    if [[ -n "${DESCRIPTION_BLOCK}" ]]; then
-        echo "${DESCRIPTION_BLOCK}"
+    if [[ -n "$LOCALIZED_NOTES_DIR" ]]; then
+        for locale in "${NOTE_LOCALES[@]}"; do
+            write_release_notes "${LOCALIZED_NOTES_DIR}/WhatToTest.${locale}.txt" " xml:lang=\"${locale}\""
+        done
+    elif [[ -n "$RELEASE_NOTES_FILE" && -s "$RELEASE_NOTES_FILE" ]]; then
+        write_release_notes "$RELEASE_NOTES_FILE" ""
     fi
     cat <<EOF
       <enclosure
