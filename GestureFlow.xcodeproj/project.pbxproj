@@ -116,6 +116,7 @@
 		BC0000000000000000000015 /* MainSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000015 /* MainSettingsView.swift */; };
 		BC0000000000000000000016 /* SettingsRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000016 /* SettingsRootView.swift */; };
 		BC0000000000000000000017 /* SettingsSidebarModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000017 /* SettingsSidebarModels.swift */; };
+		BC00000000000000000000FF /* ApplicationPickerList.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000FF /* ApplicationPickerList.swift */; };
 		BC0000000000000000000018 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000018 /* SettingsViewModel.swift */; };
 		BC0000000000000000000019 /* SettingsWindowCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000019 /* SettingsWindowCoordinator.swift */; };
 		BC000000000000000000001A /* SettingsWindowDependencies.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000001A /* SettingsWindowDependencies.swift */; };
@@ -343,6 +344,7 @@
 		AC0000000000000000000015 /* MainSettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MainSettingsView.swift; sourceTree = "<group>"; };
 		AC0000000000000000000016 /* SettingsRootView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsRootView.swift; sourceTree = "<group>"; };
 		AC0000000000000000000017 /* SettingsSidebarModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsSidebarModels.swift; sourceTree = "<group>"; };
+		AC00000000000000000000FF /* ApplicationPickerList.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ApplicationPickerList.swift; sourceTree = "<group>"; };
 		AC0000000000000000000018 /* SettingsViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsViewModel.swift; sourceTree = "<group>"; };
 		AC0000000000000000000019 /* SettingsWindowCoordinator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsWindowCoordinator.swift; sourceTree = "<group>"; };
 		AC000000000000000000001A /* SettingsWindowDependencies.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsWindowDependencies.swift; sourceTree = "<group>"; };
@@ -512,6 +514,7 @@
 				AC0000000000000000000015 /* MainSettingsView.swift */,
 				AC0000000000000000000016 /* SettingsRootView.swift */,
 				AC0000000000000000000017 /* SettingsSidebarModels.swift */,
+				AC00000000000000000000FF /* ApplicationPickerList.swift */,
 				AC0000000000000000000018 /* SettingsViewModel.swift */,
 			);
 			path = Settings;
@@ -1318,6 +1321,7 @@
 				BC0000000000000000000009 /* PermissionGuideView.swift in Sources */,
 				BC0000000000000000000016 /* SettingsRootView.swift in Sources */,
 				BC0000000000000000000017 /* SettingsSidebarModels.swift in Sources */,
+				BC00000000000000000000FF /* ApplicationPickerList.swift in Sources */,
 				BC0000000000000000000018 /* SettingsViewModel.swift in Sources */,
 				BC000000000000000000001C /* SettingsWindowChrome.swift in Sources */,
 				BC0000000000000000000019 /* SettingsWindowCoordinator.swift in Sources */,

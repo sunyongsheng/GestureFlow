@@ -208,13 +208,25 @@ final class SettingsViewModelTests: XCTestCase {
     }
 
     func testCancellingAddApplicationPanelDoesNothing() {
-        let viewModel = makeViewModel(openApplicationPanel: { nil })
+        let viewModel = makeViewModel(openApplicationPanel: { _ in nil })
         let identifiersBefore = viewModel.registeredApplicationBundleIdentifiers
 
         viewModel.addApplicationFromPanel()
 
         XCTAssertEqual(viewModel.registeredApplicationBundleIdentifiers, identifiersBefore)
         XCTAssertNil(viewModel.gestureSaveErrorMessage)
+    }
+
+    func testAddingIgnoredApplicationOpensPanelInApplicationsDirectory() {
+        var openedDirectory: URL?
+        let viewModel = makeViewModel(openApplicationPanel: { directory in
+            openedDirectory = directory
+            return nil
+        })
+
+        viewModel.addIgnoredApplicationFromPanel()
+
+        XCTAssertEqual(openedDirectory?.path, "/Applications")
     }
 
     func testRemoveApplicationDeletesScopedGestures() throws {
@@ -591,7 +603,7 @@ final class SettingsViewModelTests: XCTestCase {
         launchAtLoginStatus: @escaping () -> Bool = { false },
         setAutomaticUpdateEnabled: @escaping (Bool) -> Void = { _ in },
         checkForUpdates: @escaping () -> Void = {},
-        openApplicationPanel: @escaping () -> URL? = { nil }
+        openApplicationPanel: @escaping (URL?) -> URL? = { _ in nil }
     ) -> SettingsViewModel {
         SettingsViewModel(
             loadResult: loadResult,

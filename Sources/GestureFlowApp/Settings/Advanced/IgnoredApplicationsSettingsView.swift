@@ -4,6 +4,7 @@ import GestureFlowCore
 struct IgnoredApplicationsSettingsView: View {
     @ObservedObject var viewModel: SettingsViewModel
     @EnvironmentObject private var l10n: LocalizationManager
+    @State private var isAddApplicationPopoverPresented = false
 
     var body: some View {
         SettingsCard(
@@ -28,7 +29,7 @@ struct IgnoredApplicationsSettingsView: View {
                     }
                 }
 
-                addApplicationMenu
+                addApplicationButton
             }
         }
     }
@@ -52,28 +53,41 @@ struct IgnoredApplicationsSettingsView: View {
         .padding(.vertical, 4)
     }
 
-    private var addApplicationMenu: some View {
-        Menu {
-            Button(l10n.string(.advancedIgnoredAppsAddFromFile)) {
-                viewModel.addIgnoredApplicationFromPanel()
-            }
+    private var addApplicationButton: some View {
+        Button {
+            isAddApplicationPopoverPresented.toggle()
+        } label: {
+            Label(l10n.string(.advancedIgnoredAppsAdd), systemImage: "plus")
+                .foregroundStyle(.primary)
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .popover(isPresented: $isAddApplicationPopoverPresented, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(l10n.string(.advancedIgnoredAppsAddFromRunning))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
 
-            Menu(l10n.string(.advancedIgnoredAppsAddFromRunning)) {
                 let runningApplications = viewModel.runningApplicationsAvailableForIgnore
                 if runningApplications.isEmpty {
                     Text(l10n.string(.advancedIgnoredAppsRunningEmpty))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 } else {
-                    ForEach(runningApplications, id: \.bundleIdentifier) { application in
-                        Button(application.name) {
-                            viewModel.addIgnoredApplication(bundleIdentifier: application.bundleIdentifier)
-                        }
+                    ApplicationPickerList(applications: runningApplications) { bundleIdentifier in
+                        isAddApplicationPopoverPresented = false
+                        viewModel.addIgnoredApplication(bundleIdentifier: bundleIdentifier)
                     }
                 }
+
+                Button(l10n.string(.advancedIgnoredAppsAddFromFile)) {
+                    isAddApplicationPopoverPresented = false
+                    viewModel.addIgnoredApplicationFromPanel()
+                }
+                .controlSize(.small)
             }
-        } label: {
-            Label(l10n.string(.advancedIgnoredAppsAdd), systemImage: "plus")
+            .frame(width: 308, alignment: .leading)
+            .padding(12)
         }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
     }
 }

@@ -43,7 +43,7 @@ final class SettingsViewModel: ObservableObject {
     private let launchAtLoginStatusProvider: () -> Bool
     private let setAutomaticUpdateEnabledAction: (Bool) -> Void
     private let checkForUpdatesAction: () -> Void
-    private let openApplicationPanel: () -> URL?
+    private let openApplicationPanel: (URL?) -> URL?
     private let installedShortcutNamesLoader: (@escaping ([String]) -> Void) -> Void
     let pauseGestureRecognition: () -> Void
     let resumeGestureRecognition: () -> Void
@@ -71,7 +71,7 @@ final class SettingsViewModel: ObservableObject {
         launchAtLoginStatus: @escaping () -> Bool = { false },
         setAutomaticUpdateEnabled: @escaping (Bool) -> Void = { _ in },
         checkForUpdates: @escaping () -> Void = {},
-        openApplicationPanel: @escaping () -> URL? = SettingsViewModel.defaultOpenApplicationPanel,
+        openApplicationPanel: @escaping (URL?) -> URL? = SettingsViewModel.defaultOpenApplicationPanel,
         installedShortcutNamesLoader: @escaping (@escaping ([String]) -> Void) -> Void = SettingsViewModel.defaultLoadInstalledShortcutNames,
         pauseGestureRecognition: @escaping () -> Void,
         resumeGestureRecognition: @escaping () -> Void
@@ -153,7 +153,7 @@ final class SettingsViewModel: ObservableObject {
     }
 
     func addApplicationFromPanel() {
-        guard let applicationURL = openApplicationPanel() else {
+        guard let applicationURL = openApplicationPanel(nil) else {
             return
         }
 
@@ -287,7 +287,7 @@ final class SettingsViewModel: ObservableObject {
     }
 
     func pickApplicationBundleIdentifierFromPanel() -> String? {
-        guard let applicationURL = openApplicationPanel() else {
+        guard let applicationURL = openApplicationPanel(nil) else {
             return nil
         }
         guard let bundleIdentifier = Bundle(url: applicationURL)?.bundleIdentifier else {
@@ -340,7 +340,8 @@ final class SettingsViewModel: ObservableObject {
     }
 
     func addIgnoredApplicationFromPanel() {
-        guard let applicationURL = openApplicationPanel() else {
+        let applicationsDirectory = FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask).first
+        guard let applicationURL = openApplicationPanel(applicationsDirectory) else {
             return
         }
 
@@ -584,12 +585,15 @@ final class SettingsViewModel: ObservableObject {
         }
     }
 
-    private static func defaultOpenApplicationPanel() -> URL? {
+    private static func defaultOpenApplicationPanel(directory: URL?) -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.application]
+        if let directory {
+            panel.directoryURL = directory
+        }
         return panel.runModal() == .OK ? panel.url : nil
     }
 
