@@ -2,6 +2,15 @@
 
 All notable changes to GestureFlow are documented in this file.
 
+## [0.5.0] - 2026-12-22
+
+- Assign gestures to open apps or URLs, run system commands, launch macOS shortcuts, or execute shell scripts, in addition to sending keyboard shortcuts.
+- Pause gestures for 15 minutes or an hour, or toggle gestures for the current app directly from the menu bar.
+- Reorganize General and Advanced settings and make it easier to find apps in the ignored-app picker.
+- Show English or Simplified Chinese release notes in the update dialog based on your language preferences.
+- Prevent small middle-button movements from triggering unintended clicks or flashing the gesture overlay, while preserving ordinary middle clicks.
+- Highlight conflicting gestures in Settings and allow disabled gestures’ shortcuts to be reused.
+
 ## [0.4.0] - 2026-10-06
 
 - Use the liquid glass feedback card by default on macOS 26 and later for new installations and after restoring defaults; existing settings are kept.
