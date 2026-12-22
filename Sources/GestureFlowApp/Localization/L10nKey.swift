@@ -30,21 +30,31 @@ enum L10nKey: String, CaseIterable {
 
     case generalLaunchAtLoginTitle
     case generalLaunchAtLoginDescription
+    case generalGestureServiceCardTitle
     case generalGestureRecognitionTitle
     case generalGestureRecognitionDescription
+    case generalStartupAndInterfaceCardTitle
     case generalMenuBarIconTitle
     case generalMenuBarIconDescription
     case generalAppLanguageTitle
     case generalAppLanguageDescription
     case generalConfigDirectoryTitle
     case generalConfigDirectoryDescription
+    case generalConfigDirectoryMigrationDescription
     case generalConfigDirectoryPathPlaceholder
     case generalConfigDirectoryResetHelp
     case generalConfigDirectoryXDGHelp
     case generalConfigDirectoryConfirmHelp
+    case generalConfigDirectoryApplyButton
+    case generalConfigDirectoryPresetLabel
+    case generalConfigDirectoryDefaultPresetButton
+    case generalConfigDirectoryXDGPresetButton
+    case generalConfigDirectoryStatusActive
+    case generalConfigDirectoryStatusPending
     case generalAccessibilityTitle
     case generalAccessibilityTrustedDescription
     case generalAccessibilityUntrustedDescription
+    case generalAccessibilityTrustedBadge
     case generalAccessibilityTrustedButton
     case generalAccessibilityRequestButton
     case generalQuitApplication
@@ -59,23 +69,16 @@ enum L10nKey: String, CaseIterable {
     case permissionGuideRequestButton
 
     case feedbackCardTitle
-    case feedbackCardDescription
     case feedbackLiquidGlassTitle
-    case feedbackLiquidGlassDescription
     case feedbackTrailTitle
-    case feedbackTrailDescription
     case feedbackTrailColorTitle
-    case feedbackTrailColorDescription
     case feedbackTrailWidthTitle
-    case feedbackTrailWidthDescription
     case feedbackTrailOpacityTitle
     case feedbackTrailOpacityDescription
     case feedbackTrailStrokeEnabledTitle
     case feedbackTrailStrokeEnabledDescription
     case feedbackTrailStrokeColorTitle
-    case feedbackTrailStrokeColorDescription
     case feedbackTrailStrokeWidthTitle
-    case feedbackTrailStrokeWidthDescription
     case feedbackTrailColorPickerHelp
     case feedbackTrailStrokeColorPickerHelp
     case feedbackTrailPreviewLabel

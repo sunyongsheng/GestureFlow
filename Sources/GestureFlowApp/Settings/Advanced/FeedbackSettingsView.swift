@@ -10,7 +10,7 @@ struct FeedbackSettingsView: View {
     var body: some View {
         SettingsCard(
             title: l10n.string(.feedbackTrailTitle),
-            description: l10n.string(.feedbackTrailDescription)
+            description: nil
         ) {
             SettingsGroupedRows {
                 GestureTrailPreview(feedback: viewModel.configuration.feedback)
@@ -19,7 +19,7 @@ struct FeedbackSettingsView: View {
 
                 SettingsValueRow(
                     title: l10n.string(.feedbackTrailColorTitle),
-                    description: l10n.string(.feedbackTrailColorDescription),
+                    description: nil,
                     statusText: nil
                 ) {
                     TrailColorPickerControl(color: trailColorBinding)
@@ -29,7 +29,7 @@ struct FeedbackSettingsView: View {
 
                 SettingsSliderRow(
                     title: l10n.string(.feedbackTrailWidthTitle),
-                    description: l10n.string(.feedbackTrailWidthDescription),
+                    description: nil,
                     value: feedbackBinding(\.trailWidth),
                     range: 1...12,
                     step: 0.5,
@@ -66,7 +66,7 @@ struct FeedbackSettingsView: View {
 
                     SettingsValueRow(
                         title: l10n.string(.feedbackTrailStrokeColorTitle),
-                        description: l10n.string(.feedbackTrailStrokeColorDescription),
+                        description: nil,
                         statusText: nil
                     ) {
                         TrailColorPickerControl(
@@ -79,7 +79,7 @@ struct FeedbackSettingsView: View {
 
                     SettingsSliderRow(
                         title: l10n.string(.feedbackTrailStrokeWidthTitle),
-                        description: l10n.string(.feedbackTrailStrokeWidthDescription),
+                        description: nil,
                         value: feedbackBinding(\.trailStrokeWidth),
                         range: 0.5...8,
                         step: 0.1,
@@ -156,7 +156,20 @@ private struct TrailColorPickerControl: View {
                 anchorOnScreen: anchorCoordinator.anchorOnScreen
             )
         } label: {
-            trailColorDisplay
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(color)
+                    .frame(width: 28, height: 28)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(Color.primary.opacity(0.18), lineWidth: 1)
+                    )
+
+                Text(hexDisplay)
+                    .font(.body.monospaced())
+                    .foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .fixedSize()
@@ -164,30 +177,8 @@ private struct TrailColorPickerControl: View {
             ScreenAnchorReader(coordinator: anchorCoordinator)
         }
         .help(help ?? l10n.string(.feedbackTrailColorPickerHelp))
-    }
-
-    private var trailColorDisplay: some View {
-        HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(color)
-                .frame(width: 28, height: 28)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .stroke(Color.primary.opacity(0.12), lineWidth: 1)
-                )
-
-            Text(hexDisplay)
-                .font(.body.monospaced())
-                .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Color(nsColor: .controlBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.primary.opacity(0.12), lineWidth: 1)
-        )
+        .accessibilityLabel(help ?? l10n.string(.feedbackTrailColorPickerHelp))
+        .accessibilityValue(hexDisplay)
     }
 }
 

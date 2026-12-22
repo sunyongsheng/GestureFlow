@@ -126,6 +126,11 @@ struct SettingsSliderRow: View {
     var usesIntegerDisplay: Bool = false
     @FocusState.Binding var isFocused: Bool
 
+    /// Fixed columns keep every slider track aligned across rows and cards.
+    private let rangeLabelWidth: CGFloat = 44
+    private let sliderWidth: CGFloat = 136
+    private let valueFieldWidth: CGFloat = 56
+
     private var snappedValue: Binding<Double> {
         $value.snapping(to: step, in: range)
     }
@@ -154,7 +159,7 @@ struct SettingsSliderRow: View {
                     .frame(width: rangeLabelWidth, alignment: .trailing)
 
                 Slider(value: snappedValue, in: range)
-                    .frame(minWidth: 120, idealWidth: 140, maxWidth: 160)
+                    .frame(width: sliderWidth)
                     .onTapGesture {
                         isFocused = false
                     }
@@ -177,16 +182,11 @@ struct SettingsSliderRow: View {
                 precision: precision,
                 suffix: valueSuffix,
                 usesIntegerDisplay: usesIntegerDisplay,
+                fieldWidth: valueFieldWidth,
                 isFocused: $isFocused
             )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var rangeLabelWidth: CGFloat {
-        let lowerWidth = measuredCaptionWidth(for: rangeBoundLabel(range.lowerBound))
-        let upperWidth = measuredCaptionWidth(for: rangeBoundLabel(range.upperBound))
-        return max(lowerWidth, upperWidth)
     }
 
     private func rangeBoundLabel(_ bound: Double) -> String {
@@ -196,14 +196,6 @@ struct SettingsSliderRow: View {
             suffix: valueSuffix,
             usesIntegerDisplay: usesIntegerDisplay
         )
-    }
-
-    private func measuredCaptionWidth(for text: String) -> CGFloat {
-        let nsFont = NSFont.monospacedDigitSystemFont(
-            ofSize: NSFont.preferredFont(forTextStyle: .caption1).pointSize,
-            weight: .regular
-        )
-        return ceil((text as NSString).size(withAttributes: [.font: nsFont]).width)
     }
 }
 
@@ -215,6 +207,7 @@ private struct EditableSliderValueField: View {
     let precision: Int
     let suffix: String
     let usesIntegerDisplay: Bool
+    let fieldWidth: CGFloat
     @FocusState.Binding var isFocused: Bool
 
     @State private var isEditing = false
@@ -222,8 +215,8 @@ private struct EditableSliderValueField: View {
 
     var body: some View {
         valueContent
-            .frame(width: fieldContentWidth, alignment: .center)
-            .padding(.horizontal, 8)
+            .frame(width: fieldWidth, alignment: .center)
+            .padding(.horizontal, 6)
             .padding(.vertical, 4)
             .fixedSize(horizontal: true, vertical: false)
             .background(Color.primary.opacity(0.06))
@@ -257,33 +250,6 @@ private struct EditableSliderValueField: View {
 
     private var valueFont: Font {
         .subheadline.weight(.medium).monospacedDigit()
-    }
-
-    private var fieldContentWidth: CGFloat {
-        let displayWidth = measuredWidth(for: displayText)
-        guard isEditing else { return displayWidth }
-
-        let sizingText = draftText.isEmpty ? editableDraftText(for: value) : draftText
-        let draftWidth = measuredWidth(for: sizingText)
-        let maxWidth = measuredWidth(for: rangeUpperBoundDisplayText)
-        return min(max(draftWidth, displayWidth), maxWidth)
-    }
-
-    private var rangeUpperBoundDisplayText: String {
-        SliderValueFormatting.displayText(
-            for: range.upperBound,
-            precision: precision,
-            suffix: suffix,
-            usesIntegerDisplay: usesIntegerDisplay
-        )
-    }
-
-    private func measuredWidth(for text: String) -> CGFloat {
-        let nsFont = NSFont.monospacedDigitSystemFont(
-            ofSize: NSFont.preferredFont(forTextStyle: .subheadline).pointSize,
-            weight: .medium
-        )
-        return ceil((text as NSString).size(withAttributes: [.font: nsFont]).width)
     }
 
     private var displayText: String {
@@ -377,6 +343,7 @@ struct SettingsValueRow<Control: View>: View {
                 }
             }
             .frame(minWidth: 148, alignment: .leading)
+            .layoutPriority(1)
 
             Spacer(minLength: 12)
 

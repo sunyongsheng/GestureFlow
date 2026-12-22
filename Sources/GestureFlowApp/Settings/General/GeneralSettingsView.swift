@@ -16,210 +16,15 @@ struct GeneralSettingsView: View {
     @ObservedObject var viewModel: SettingsViewModel
     @EnvironmentObject private var l10n: LocalizationManager
 
+    private static let trustedBadgeColor = Color(red: 0.08, green: 0.45, blue: 0.20)
+
     var body: some View {
         SettingsPage {
-            SettingsCard(
-                title: GeneralSettingsContent.controlCardTitle,
-                description: GeneralSettingsContent.controlCardDescription
-            ) {
-                VStack(alignment: .leading, spacing: 18) {
-                    SettingsValueRow(
-                        title: l10n.string(.generalLaunchAtLoginTitle),
-                        description: l10n.string(.generalLaunchAtLoginDescription),
-                        statusText: nil
-                    ) {
-                        Toggle("", isOn: launchAtLoginBinding)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                    }
-
-                    if let errorMessage = viewModel.launchAtLoginErrorMessage {
-                        Text(errorMessage)
-                            .font(.subheadline)
-                            .foregroundColor(.red)
-                    }
-
-                    Divider()
-
-                    SettingsValueRow(
-                        title: l10n.string(.generalGestureRecognitionTitle),
-                        description: l10n.string(.generalGestureRecognitionDescription),
-                        statusText: GeneralSettingsContent.gestureRecognitionStatusText(
-                            isRunning: viewModel.isRunning
-                        )
-                    ) {
-                        Toggle("", isOn: gestureRecognitionBinding)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                    }
-
-                    Divider()
-
-                    SettingsValueRow(
-                        title: l10n.string(.generalMenuBarIconTitle),
-                        description: l10n.string(.generalMenuBarIconDescription),
-                        statusText: nil
-                    ) {
-                        Toggle("", isOn: menuBarIconBinding)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                    }
-
-                    Divider()
-
-                    SettingsValueRow(
-                        title: l10n.string(.generalAppLanguageTitle),
-                        description: l10n.string(.generalAppLanguageDescription),
-                        statusText: nil
-                    ) {
-                        Picker("", selection: appLanguageBinding) {
-                            ForEach(AppLanguage.allCases, id: \.self) { language in
-                                Text(language.nativeDisplayName).tag(language)
-                            }
-                        }
-                        .labelsHidden()
-                        .frame(maxWidth: 220, alignment: .trailing)
-                    }
-
-                    Divider()
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(l10n.string(.generalConfigDirectoryTitle))
-                            .font(.body.weight(.medium))
-
-                        Text(l10n.string(.generalConfigDirectoryDescription))
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-
-                        HStack(spacing: 12) {
-                            TextField(
-                                l10n.string(.generalConfigDirectoryPathPlaceholder),
-                                text: $viewModel.draftConfigurationDirectoryPath
-                            )
-                            .textFieldStyle(.roundedBorder)
-                            .disabled(viewModel.isRelocatingConfigurationDirectory)
-
-                            configurationDirectoryIconButton(
-                                systemImage: "arrow.counterclockwise",
-                                help: l10n.string(.generalConfigDirectoryResetHelp)
-                            ) {
-                                viewModel.prefillDefaultConfigurationDirectory()
-                            }
-                            .disabled(viewModel.isRelocatingConfigurationDirectory)
-
-                            configurationDirectoryIconButton(
-                                systemImage: "folder.badge.gearshape",
-                                help: l10n.string(.generalConfigDirectoryXDGHelp)
-                            ) {
-                                viewModel.prefillXDGConfigurationDirectory()
-                            }
-                            .disabled(viewModel.isRelocatingConfigurationDirectory)
-
-                            configurationDirectoryIconButton(
-                                systemImage: "checkmark.circle.fill",
-                                help: l10n.string(.generalConfigDirectoryConfirmHelp)
-                            ) {
-                                viewModel.confirmConfigurationDirectoryChange()
-                            }
-                            .disabled(
-                                !viewModel.canConfirmConfigurationDirectoryChange
-                                    || viewModel.isRelocatingConfigurationDirectory
-                            )
-                        }
-
-                        if let errorMessage = viewModel.configurationDirectoryErrorMessage {
-                            Text(errorMessage)
-                                .font(.subheadline)
-                                .foregroundColor(.red)
-                        }
-                    }
-
-                    Divider()
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(l10n.string(.generalAccessibilityTitle))
-                            .font(.body.weight(.medium))
-
-                        Text(
-                            viewModel.isAccessibilityTrusted
-                                ? l10n.string(.generalAccessibilityTrustedDescription)
-                                : l10n.string(.generalAccessibilityUntrustedDescription)
-                        )
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-
-                        Button(action: {
-                            viewModel.requestAccessibilityPermission()
-                        }) {
-                            HStack {
-                                Text(
-                                    viewModel.isAccessibilityTrusted
-                                        ? l10n.string(.generalAccessibilityTrustedButton)
-                                        : l10n.string(.generalAccessibilityRequestButton)
-                                )
-                                .fontWeight(.semibold)
-                                .foregroundColor(
-                                    viewModel.isAccessibilityTrusted
-                                        ? Color(nsColor: .systemGreen)
-                                        : .primary
-                                )
-
-                                Spacer()
-
-                                if !viewModel.isAccessibilityTrusted {
-                                    Image(systemName: "arrow.up.right.square")
-                                        .foregroundColor(.secondary)
-                                }
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 12)
-                            .frame(maxWidth: .infinity)
-                            .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(Color(nsColor: .windowBackgroundColor))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .stroke(
-                                        viewModel.isAccessibilityTrusted
-                                            ? Color(nsColor: .systemGreen).opacity(0.35)
-                                            : Color.primary.opacity(0.08),
-                                        lineWidth: 1
-                                    )
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(viewModel.isAccessibilityTrusted)
-                    }
-
-                    Divider()
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        if let quitSectionTitle = GeneralSettingsContent.quitSectionTitle {
-                            Text(quitSectionTitle)
-                                .font(.body.weight(.medium))
-                        }
-
-                        if let quitSectionDescription = GeneralSettingsContent.quitSectionDescription {
-                            Text(quitSectionDescription)
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                        }
-
-                        Button(action: {
-                            viewModel.quitApplication()
-                        }) {
-                            Text(l10n.string(.generalQuitApplication))
-                                .fontWeight(.semibold)
-                                .foregroundColor(.white)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                                .background(Color(nsColor: .systemRed))
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+            VStack(alignment: .leading, spacing: 16) {
+                gestureServiceCard
+                startupAndInterfaceCard
+                configurationDirectoryCard
+                quitSection
             }
         }
         .alert(
@@ -237,6 +42,216 @@ struct GeneralSettingsView: View {
         }
     }
 
+    private var gestureServiceCard: some View {
+        SettingsCard(
+            title: l10n.string(.generalGestureServiceCardTitle),
+            description: nil
+        ) {
+            SettingsGroupedRows {
+                SettingsValueRow(
+                    title: l10n.string(.generalGestureRecognitionTitle),
+                    description: l10n.string(.generalGestureRecognitionDescription),
+                    statusText: GeneralSettingsContent.gestureRecognitionStatusText(
+                        isRunning: viewModel.isRunning
+                    )
+                ) {
+                    Toggle("", isOn: gestureRecognitionBinding)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                }
+
+                SettingsRowDivider()
+
+                SettingsValueRow(
+                    title: l10n.string(.generalAccessibilityTitle),
+                    description: viewModel.isAccessibilityTrusted
+                        ? l10n.string(.generalAccessibilityTrustedDescription)
+                        : l10n.string(.generalAccessibilityUntrustedDescription),
+                    statusText: nil
+                ) {
+                    if viewModel.isAccessibilityTrusted {
+                        HStack(spacing: 5) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 13, weight: .semibold))
+                            Text(l10n.string(.generalAccessibilityTrustedBadge))
+                                .font(.subheadline.weight(.medium))
+                        }
+                        .foregroundColor(Self.trustedBadgeColor)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule()
+                                .fill(Self.trustedBadgeColor.opacity(0.10))
+                        )
+                        .fixedSize()
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(l10n.string(.generalAccessibilityTrustedButton))
+                    } else {
+                        Button(action: {
+                            viewModel.requestAccessibilityPermission()
+                        }) {
+                            Label(
+                                l10n.string(.generalAccessibilityRequestButton),
+                                systemImage: "arrow.up.right.square"
+                            )
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.regular)
+                        .fixedSize()
+                    }
+                }
+            }
+        }
+    }
+
+    private var startupAndInterfaceCard: some View {
+        SettingsCard(
+            title: l10n.string(.generalStartupAndInterfaceCardTitle),
+            description: nil
+        ) {
+            SettingsGroupedRows {
+                SettingsValueRow(
+                    title: l10n.string(.generalLaunchAtLoginTitle),
+                    description: l10n.string(.generalLaunchAtLoginDescription),
+                    statusText: nil
+                ) {
+                    Toggle("", isOn: launchAtLoginBinding)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                }
+
+                if let errorMessage = viewModel.launchAtLoginErrorMessage {
+                    Text(errorMessage)
+                        .font(.subheadline)
+                        .foregroundColor(.red)
+                        .padding(.top, 6)
+                }
+
+                SettingsRowDivider()
+
+                SettingsValueRow(
+                    title: l10n.string(.generalMenuBarIconTitle),
+                    description: l10n.string(.generalMenuBarIconDescription),
+                    statusText: nil
+                ) {
+                    Toggle("", isOn: menuBarIconBinding)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                }
+
+                SettingsRowDivider()
+
+                SettingsValueRow(
+                    title: l10n.string(.generalAppLanguageTitle),
+                    description: l10n.string(.generalAppLanguageDescription),
+                    statusText: nil
+                ) {
+                    Picker("", selection: appLanguageBinding) {
+                        ForEach(AppLanguage.allCases, id: \.self) { language in
+                            Text(language.nativeDisplayName).tag(language)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: 220, alignment: .trailing)
+                }
+            }
+        }
+    }
+
+    private var configurationDirectoryCard: some View {
+        SettingsCard(
+            title: l10n.string(.generalConfigDirectoryTitle),
+            description: l10n.string(.generalConfigDirectoryMigrationDescription)
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    TextField(
+                        l10n.string(.generalConfigDirectoryPathPlaceholder),
+                        text: $viewModel.draftConfigurationDirectoryPath
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(viewModel.isRelocatingConfigurationDirectory)
+
+                    Button(l10n.string(.generalConfigDirectoryApplyButton)) {
+                        viewModel.confirmConfigurationDirectoryChange()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.regular)
+                    .disabled(
+                        !viewModel.canConfirmConfigurationDirectoryChange
+                            || viewModel.isRelocatingConfigurationDirectory
+                    )
+                }
+
+                HStack(spacing: 8) {
+                    Text(l10n.string(.generalConfigDirectoryPresetLabel))
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+
+                    Button(l10n.string(.generalConfigDirectoryDefaultPresetButton)) {
+                        viewModel.prefillDefaultConfigurationDirectory()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(viewModel.isRelocatingConfigurationDirectory)
+
+                    Button(l10n.string(.generalConfigDirectoryXDGPresetButton)) {
+                        viewModel.prefillXDGConfigurationDirectory()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(viewModel.isRelocatingConfigurationDirectory)
+
+                    Spacer()
+
+                    Text(
+                        viewModel.canConfirmConfigurationDirectoryChange
+                            ? l10n.string(.generalConfigDirectoryStatusPending)
+                            : l10n.string(.generalConfigDirectoryStatusActive)
+                    )
+                    .font(.caption)
+                    .foregroundColor(
+                        viewModel.canConfirmConfigurationDirectoryChange ? .orange : .secondary
+                    )
+                }
+
+                if let errorMessage = viewModel.configurationDirectoryErrorMessage {
+                    Text(errorMessage)
+                        .font(.subheadline)
+                        .foregroundColor(.red)
+                }
+            }
+        }
+    }
+
+    private var quitSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let quitSectionTitle = GeneralSettingsContent.quitSectionTitle {
+                Text(quitSectionTitle)
+                    .font(.body.weight(.medium))
+            }
+
+            if let quitSectionDescription = GeneralSettingsContent.quitSectionDescription {
+                Text(quitSectionDescription)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+
+            Button(action: {
+                viewModel.quitApplication()
+            }) {
+                Text(l10n.string(.generalQuitApplication))
+                    .fontWeight(.semibold)
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Color(nsColor: .systemRed))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     private var launchAtLoginBinding: Binding<Bool> {
         Binding(
             get: { viewModel.isLaunchAtLoginEnabled },
@@ -249,22 +264,6 @@ struct GeneralSettingsView: View {
             get: { viewModel.localizationManager.language },
             set: { viewModel.setAppLanguage($0) }
         )
-    }
-
-    private func configurationDirectoryIconButton(
-        systemImage: String,
-        help: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 14, weight: .medium))
-                .frame(width: 24, height: 24)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.regular)
-        .help(help)
-        .accessibilityLabel(help)
     }
 
     private var gestureRecognitionBinding: Binding<Bool> {

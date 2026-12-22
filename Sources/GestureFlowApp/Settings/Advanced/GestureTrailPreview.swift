@@ -12,7 +12,7 @@ struct GestureTrailPreview: View {
                 .foregroundStyle(.secondary)
 
             ZStack {
-                TrailPreviewCheckerboard()
+                TrailPreviewBackdrop()
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -64,38 +64,39 @@ struct GestureTrailPreview: View {
     }
 }
 
-private struct TrailPreviewCheckerboard: View {
+/// Light-to-dark backdrop so light and dark trail strokes both stay visible in the preview.
+private struct TrailPreviewBackdrop: View {
     private let squareSize: CGFloat = 10
 
     var body: some View {
-        Canvas { context, size in
-            let columns = Int(ceil(size.width / squareSize))
-            let rows = Int(ceil(size.height / squareSize))
+        LinearGradient(
+            colors: [
+                Color(red: 0.93, green: 0.93, blue: 0.93),
+                Color(red: 0.16, green: 0.16, blue: 0.18)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+        .overlay(
+            // Faint checkerboard keeps the transparency cue readable on the light half.
+            Canvas { context, size in
+                let columns = Int(ceil(size.width / squareSize))
+                let rows = Int(ceil(size.height / squareSize))
 
-            for row in 0..<rows {
-                for column in 0..<columns {
-                    let isLight = (row + column).isMultiple(of: 2)
-                    let rect = CGRect(
-                        x: CGFloat(column) * squareSize,
-                        y: CGFloat(row) * squareSize,
-                        width: squareSize,
-                        height: squareSize
-                    )
-                    context.fill(
-                        Path(rect),
-                        with: .color(isLight ? lightSquare : darkSquare)
-                    )
+                for row in 0..<rows {
+                    for column in 0..<columns where (row + column).isMultiple(of: 2) {
+                        let rect = CGRect(
+                            x: CGFloat(column) * squareSize,
+                            y: CGFloat(row) * squareSize,
+                            width: squareSize,
+                            height: squareSize
+                        )
+                        context.fill(Path(rect), with: .color(Color.black.opacity(0.05)))
+                    }
                 }
             }
-        }
-    }
-
-    private var lightSquare: Color {
-        Color(nsColor: .controlBackgroundColor)
-    }
-
-    private var darkSquare: Color {
-        Color.primary.opacity(0.12)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        )
     }
 }
 

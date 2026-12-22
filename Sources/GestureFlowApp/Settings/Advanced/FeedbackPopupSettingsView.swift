@@ -10,7 +10,7 @@ struct FeedbackPopupSettingsView: View {
         if #available(macOS 26.0, *) {
             SettingsCard(
                 title: l10n.string(.feedbackCardTitle),
-                description: l10n.string(.feedbackCardDescription)
+                description: nil
             ) {
                 SettingsGroupedRows {
                     liquidGlassSettingRow
@@ -28,7 +28,7 @@ struct FeedbackPopupSettingsView: View {
     private var liquidGlassSettingRow: some View {
         SettingsValueRow(
             title: l10n.string(.feedbackLiquidGlassTitle),
-            description: l10n.string(.feedbackLiquidGlassDescription),
+            description: nil,
             statusText: nil
         ) {
             Toggle("", isOn: feedbackBinding(\.feedbackCardLiquidGlassEnabled))

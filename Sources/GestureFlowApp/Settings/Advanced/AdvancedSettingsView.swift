@@ -25,7 +25,6 @@ struct AdvancedSettingsView: View {
 
                 restoreDefaultsButton
             }
-            .frame(maxWidth: 720, alignment: .leading)
             .simultaneousGesture(
                 TapGesture().onEnded {
                     isSliderValueFieldFocused = false
