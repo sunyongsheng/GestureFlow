@@ -40,6 +40,9 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
     private let terminateApplication: (NSApplication) -> Void
     private let showSettingsHandler: (SettingsViewModel, SettingsPresentationSource) -> Void
     private let scheduleOnMain: (@escaping () -> Void) -> Void
+    private let frontmostApplicationProvider: () -> StatusBarFrontmostApplication?
+    private let nowProvider: () -> Date
+    private let pauseResumeScheduler: (TimeInterval, @escaping () -> Void) -> DispatchWorkItem
     private let closeAutoOpenedSettingsWindows: () -> Void
     private let initialLoadResult: ConfigurationLoadResult
     private let localizationManager: LocalizationManager
@@ -49,6 +52,8 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
     private var settingsViewModel: SettingsViewModel?
     private(set) var statusBarController: StatusBarController?
     private var gestureRecognitionWasRunningBeforeRecordingPause = false
+    private var pausedUntil: Date?
+    private var pauseResumeWorkItem: DispatchWorkItem?
     private let autoPromptAccessibilityOnLaunch: Bool
 
     var isGestureFlowRunning: Bool {
@@ -71,6 +76,13 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
         terminateApplication: @escaping (NSApplication) -> Void = { $0.terminate(nil) },
         showSettings: @escaping (SettingsViewModel, SettingsPresentationSource) -> Void = { _, _ in },
         scheduleOnMain: @escaping (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) },
+        frontmostApplicationProvider: @escaping () -> StatusBarFrontmostApplication? = GestureFlowApplication.defaultFrontmostApplication,
+        nowProvider: @escaping () -> Date = Date.init,
+        pauseResumeScheduler: @escaping (TimeInterval, @escaping () -> Void) -> DispatchWorkItem = { delay, action in
+            let workItem = DispatchWorkItem(block: action)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
+            return workItem
+        },
         closeAutoOpenedSettingsWindows: @escaping () -> Void = {
             SettingsWindowDependencies.shared.presentationFlow
                 .dismissAutoOpenedWindowsForSilentLaunch()
@@ -118,6 +130,9 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
         self.terminateApplication = terminateApplication
         self.showSettingsHandler = showSettings
         self.scheduleOnMain = scheduleOnMain
+        self.frontmostApplicationProvider = frontmostApplicationProvider
+        self.nowProvider = nowProvider
+        self.pauseResumeScheduler = pauseResumeScheduler
         self.runtimeState = RuntimeState(
             appConfiguration: initialLoadResult.configuration,
             gestureConfigurationService: resolvedGestureService
@@ -155,6 +170,7 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
     }
 
     deinit {
+        cancelTimedPause()
         if let activationObserver {
             notificationCenter.removeObserver(activationObserver)
         }
@@ -190,6 +206,7 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
     }
 
     func startGestureFlow() {
+        cancelTimedPause()
         guard permissionService.refreshAccessibilityTrust() else {
             permissionService.promptForAccessibilityPermission()
             refreshApplicationState(promptIfNeeded: false)
@@ -206,7 +223,43 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
     }
 
     func stopGestureFlow() {
+        cancelTimedPause()
         stopGestureEngine(persistUserPreference: true)
+    }
+
+    func pauseGestureFlow(for duration: TimeInterval) {
+        guard gestureEngine.isRunning, duration > 0 else { return }
+        cancelTimedPause()
+        pausedUntil = nowProvider().addingTimeInterval(duration)
+        stopGestureEngine(persistUserPreference: false)
+        pauseResumeWorkItem = pauseResumeScheduler(duration) { [weak self] in
+            self?.resumeFromTimedPause()
+        }
+    }
+
+    func toggleIgnoredApplication(bundleIdentifier: String) {
+        guard bundleIdentifier != Bundle.main.bundleIdentifier else { return }
+        var updatedConfiguration = configuration
+        if let existingIndex = updatedConfiguration.ignoredApplicationBundleIdentifiers.firstIndex(of: bundleIdentifier) {
+            updatedConfiguration.ignoredApplicationBundleIdentifiers.remove(at: existingIndex)
+        } else {
+            updatedConfiguration.ignoredApplicationBundleIdentifiers.append(bundleIdentifier)
+        }
+        try? applySettingsConfiguration(updatedConfiguration)
+    }
+
+    private func resumeFromTimedPause() {
+        cancelTimedPause()
+        if permissionService.refreshAccessibilityTrust() {
+            _ = gestureEngine.start(promptIfUntrusted: false)
+        }
+        syncRuntimePresentation()
+    }
+
+    private func cancelTimedPause() {
+        pauseResumeWorkItem?.cancel()
+        pauseResumeWorkItem = nil
+        pausedUntil = nil
     }
 
     func pauseGestureRecognitionForCustomSignatureRecording() {
@@ -237,12 +290,23 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
         StatusBarActions(
             start: { [weak self] in self?.startGestureFlow() },
             stop: { [weak self] in self?.stopGestureFlow() },
+            pause: { [weak self] duration in self?.pauseGestureFlow(for: duration) },
+            toggleIgnoreApplication: { [weak self] bundleIdentifier in
+                self?.toggleIgnoredApplication(bundleIdentifier: bundleIdentifier)
+            },
+            refreshStateForMenuOpen: { [weak self] in
+                guard let self else { return }
+                self.statusBarController?.update(
+                    state: self.currentStatusBarState(includeFrontmostApplication: true)
+                )
+            },
             openSettings: { [weak self] in self?.scheduleOpenSettings() },
             quit: { [weak self] in self?.quitApplication() }
         )
     }
 
     private func quitApplication() {
+        cancelTimedPause()
         stopGestureEngine(persistUserPreference: false)
         terminateApplication(application)
     }
@@ -512,11 +576,31 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
         showSettingsHandler(viewModel, source)
     }
 
-    private func currentStatusBarState() -> StatusBarState {
-        StatusBarState(
+    private func currentStatusBarState(includeFrontmostApplication: Bool = false) -> StatusBarState {
+        let frontmostApp = includeFrontmostApplication ? frontmostApplicationProvider() : nil
+        let isFrontmostIgnored = frontmostApp.map {
+            configuration.ignoredApplicationBundleIdentifiers.contains($0.bundleIdentifier)
+        } ?? false
+        return StatusBarState(
             isRunning: gestureEngine.isRunning,
-            isAccessibilityTrusted: permissionService.isAccessibilityTrusted
+            isAccessibilityTrusted: permissionService.isAccessibilityTrusted,
+            pausedUntil: pausedUntil,
+            frontmostApplication: frontmostApp,
+            isFrontmostApplicationIgnored: isFrontmostIgnored
         )
+    }
+
+    private static func defaultFrontmostApplication() -> StatusBarFrontmostApplication? {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+              let bundleIdentifier = app.bundleIdentifier,
+              bundleIdentifier != Bundle.main.bundleIdentifier else {
+            return nil
+        }
+        let localizedName = app.localizedName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = (localizedName?.isEmpty == false)
+            ? localizedName!
+            : SettingsViewModel.displayName(forBundleIdentifier: bundleIdentifier)
+        return StatusBarFrontmostApplication(bundleIdentifier: bundleIdentifier, name: name)
     }
 
     private func showPlaceholder(title: String, message: String = "This screen will be added in a later task.") {

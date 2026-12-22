@@ -586,6 +586,89 @@ final class GestureFlowApplicationTests: XCTestCase {
         XCTAssertFalse(try store.load().isEnabled)
     }
 
+    func testPauseGestureFlowTemporarilyStopsEngineAndResumesWhenTimerFires() throws {
+        let fileURL = try makeTemporaryConfigURL()
+        let store = AppConfigurationStore(fileURL: fileURL)
+        let permissionService = PermissionService(
+            trustCheck: { true },
+            permissionPrompt: {}
+        )
+        let eventTap = ApplicationSpyMouseEventTapController()
+        let gestureEngine = GestureEngine(
+            appConfigurationProvider: { AppConfiguration(isEnabled: true) },
+            gestureConfigurationProvider: { GestureConfiguration.defaultTemplate },
+            permissionService: permissionService,
+            eventTap: eventTap
+        )
+        let fixedNow = Date(timeIntervalSince1970: 1_700_000_000)
+        var scheduledDelay: TimeInterval?
+        var scheduledWorkItem: DispatchWorkItem?
+        let application = GestureFlowApplication(
+            appConfigurationStore: store,
+            permissionService: permissionService,
+            injectedGestureEngine: gestureEngine,
+            nowProvider: { fixedNow },
+            pauseResumeScheduler: { delay, action in
+                scheduledDelay = delay
+                let workItem = DispatchWorkItem(block: action)
+                scheduledWorkItem = workItem
+                return workItem
+            }
+        )
+
+        application.startGestureFlow()
+        application.pauseGestureFlow(for: 900)
+
+        XCTAssertFalse(gestureEngine.isRunning)
+        XCTAssertTrue(try store.load().isEnabled)
+        XCTAssertEqual(scheduledDelay, 900)
+        XCTAssertEqual(
+            application.statusBarController?.menuState.pausedUntil,
+            fixedNow.addingTimeInterval(900)
+        )
+
+        scheduledWorkItem?.perform()
+
+        XCTAssertTrue(gestureEngine.isRunning)
+        XCTAssertNil(application.statusBarController?.menuState.pausedUntil)
+    }
+
+    func testToggleIgnoredApplicationPersistsAndUpdatesMenuState() throws {
+        let fileURL = try makeTemporaryConfigURL()
+        let store = AppConfigurationStore(fileURL: fileURL)
+        let permissionService = PermissionService(
+            trustCheck: { true },
+            permissionPrompt: {}
+        )
+        let eventTap = ApplicationSpyMouseEventTapController()
+        let gestureEngine = GestureEngine(
+            appConfigurationProvider: { AppConfiguration() },
+            gestureConfigurationProvider: { GestureConfiguration.defaultTemplate },
+            permissionService: permissionService,
+            eventTap: eventTap
+        )
+        let figma = StatusBarFrontmostApplication(bundleIdentifier: "com.figma.Desktop", name: "Figma")
+        let application = GestureFlowApplication(
+            appConfigurationStore: store,
+            permissionService: permissionService,
+            injectedGestureEngine: gestureEngine,
+            frontmostApplicationProvider: { figma }
+        )
+
+        application.statusBarController?.menuWillOpen(NSMenu())
+        XCTAssertEqual(application.statusBarController?.menuState.frontmostApplication, figma)
+        XCTAssertEqual(application.statusBarController?.menuState.isFrontmostApplicationIgnored, false)
+
+        application.statusBarController?.performMenuItem(tag: .toggleIgnoreCurrentApp)
+        XCTAssertEqual(try store.load().ignoredApplicationBundleIdentifiers, ["com.figma.Desktop"])
+
+        application.statusBarController?.menuWillOpen(NSMenu())
+        XCTAssertEqual(application.statusBarController?.menuState.isFrontmostApplicationIgnored, true)
+
+        application.statusBarController?.performMenuItem(tag: .toggleIgnoreCurrentApp)
+        XCTAssertEqual(try store.load().ignoredApplicationBundleIdentifiers, [])
+    }
+
     func testClosingSettingsDoesNotStopGestureRecognition() throws {
         let fileURL = try makeTemporaryConfigURL()
         let store = AppConfigurationStore(fileURL: fileURL)

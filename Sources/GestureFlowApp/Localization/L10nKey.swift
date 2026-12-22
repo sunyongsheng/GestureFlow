@@ -16,6 +16,13 @@ enum L10nKey: String, CaseIterable {
 
     case statusBarStart
     case statusBarStop
+    case statusBarResume
+    case statusBarResumeWithTime
+    case statusBarPause
+    case statusBarPause15Minutes
+    case statusBarPause1Hour
+    case statusBarDisableInApp
+    case statusBarEnableInApp
     case statusBarSettings
     case statusBarQuit
     case statusBarToolTip

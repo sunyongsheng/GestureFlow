@@ -126,6 +126,123 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(StatusBarIcon.image(isRunning: false).isTemplate, true)
         XCTAssertEqual(StatusBarIcon.image(isRunning: true).isTemplate, true)
     }
+
+    func testPauseSubmenuVisibleOnlyWhenRunningAndInvokesPauseDuration() {
+        var pausedDurations: [TimeInterval] = []
+        let controller = StatusBarController(
+            actions: StatusBarActions(
+                start: {},
+                stop: {},
+                pause: { pausedDurations.append($0) },
+                openSettings: {},
+                quit: {}
+            ),
+            localization: LocalizationManager(language: .zhHans),
+            scheduleOnMain: { $0() }
+        )
+
+        XCTAssertFalse(controller.menuItemTitles.contains("暂停"))
+
+        controller.update(state: StatusBarState(isRunning: true, isAccessibilityTrusted: true))
+        XCTAssertTrue(controller.menuItemTitles.contains("暂停"))
+        XCTAssertEqual(controller.pauseSubmenuItemTitles, ["暂停 15 分钟", "暂停 1 小时"])
+
+        controller.performMenuItem(tag: .pause15Minutes)
+        controller.performMenuItem(tag: .pause1Hour)
+        XCTAssertEqual(pausedDurations, [900, 3600])
+    }
+
+    func testPausedStateShowsResumeTitleAndInvokesStart() {
+        var startedCount = 0
+        let controller = StatusBarController(
+            actions: StatusBarActions(
+                start: { startedCount += 1 },
+                stop: {},
+                openSettings: {},
+                quit: {}
+            ),
+            localization: LocalizationManager(language: .zhHans),
+            scheduleOnMain: { $0() }
+        )
+
+        var components = DateComponents()
+        components.year = 2026
+        components.month = 12
+        components.day = 21
+        components.hour = 15
+        components.minute = 30
+        let resumeDate = Calendar.current.date(from: components)!
+
+        controller.update(
+            state: StatusBarState(
+                isRunning: false,
+                isAccessibilityTrusted: true,
+                pausedUntil: resumeDate
+            )
+        )
+
+        XCTAssertTrue(controller.menuItemTitles.contains("恢复 GestureFlow（暂停至 15:30）"))
+        XCTAssertFalse(controller.menuItemTitles.contains("暂停"))
+
+        controller.performMenuItem(tag: .gestureFlow)
+        XCTAssertEqual(startedCount, 1)
+    }
+
+    func testFrontmostApplicationMenuItemTogglesDisableAndEnableTitleAndInvokesAction() {
+        var toggledBundleIdentifiers: [String] = []
+        let controller = StatusBarController(
+            actions: StatusBarActions(
+                start: {},
+                stop: {},
+                toggleIgnoreApplication: { toggledBundleIdentifiers.append($0) },
+                openSettings: {},
+                quit: {}
+            ),
+            localization: LocalizationManager(language: .zhHans),
+            scheduleOnMain: { $0() }
+        )
+
+        let figma = StatusBarFrontmostApplication(bundleIdentifier: "com.figma.Desktop", name: "Figma")
+        controller.update(
+            state: StatusBarState(
+                isRunning: true,
+                isAccessibilityTrusted: true,
+                frontmostApplication: figma,
+                isFrontmostApplicationIgnored: false
+            )
+        )
+        XCTAssertTrue(controller.menuItemTitles.contains("在 Figma 中禁用"))
+
+        controller.performMenuItem(tag: .toggleIgnoreCurrentApp)
+        XCTAssertEqual(toggledBundleIdentifiers, ["com.figma.Desktop"])
+
+        controller.update(
+            state: StatusBarState(
+                isRunning: true,
+                isAccessibilityTrusted: true,
+                frontmostApplication: figma,
+                isFrontmostApplicationIgnored: true
+            )
+        )
+        XCTAssertTrue(controller.menuItemTitles.contains("在 Figma 中启用"))
+    }
+
+    func testMenuWillOpenInvokesRefreshStateCallback() {
+        var refreshCount = 0
+        let controller = StatusBarController(
+            actions: StatusBarActions(
+                start: {},
+                stop: {},
+                refreshStateForMenuOpen: { refreshCount += 1 },
+                openSettings: {},
+                quit: {}
+            ),
+            localization: LocalizationManager(language: .zhHans)
+        )
+
+        controller.menuWillOpen(NSMenu())
+        XCTAssertEqual(refreshCount, 1)
+    }
 }
 
 private extension StatusBarActions {
