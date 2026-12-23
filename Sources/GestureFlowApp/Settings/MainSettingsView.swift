@@ -18,10 +18,7 @@ struct MainSettingsView: View {
         .navigationTitle("")
         .toolbar(removing: .sidebarToggle)
         .toolbarBackground(.hidden, for: .windowToolbar)
-        .frame(
-            minWidth: SettingsWindowMetrics.minimumContentSize.width,
-            minHeight: SettingsWindowMetrics.minimumContentSize.height
-        )
+        .frame(minHeight: SettingsWindowMetrics.minimumContentSize.height)
     }
 
     private var sidebarContent: some View {
