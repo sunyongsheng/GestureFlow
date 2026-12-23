@@ -110,6 +110,7 @@
 		BC000000000000000000000F /* GestureEditingCommitMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000F /* GestureEditingCommitMonitor.swift */; };
 		BC0000000000000000000010 /* GestureShortcutTagView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000010 /* GestureShortcutTagView.swift */; };
 		BC0000000000000000000011 /* GestureSignaturePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000011 /* GestureSignaturePicker.swift */; };
+		BC00000000000000000000A0 /* GesturePickerPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC00000000000000000000A0 /* GesturePickerPopover.swift */; };
 		BC0000000000000000000012 /* GestureSignaturePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000012 /* GestureSignaturePreview.swift */; };
 		BC0000000000000000000013 /* GestureSignatureRecordingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000013 /* GestureSignatureRecordingSheet.swift */; };
 		BC0000000000000000000014 /* GestureSignatureRecordingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000014 /* GestureSignatureRecordingView.swift */; };
@@ -338,6 +339,7 @@
 		AC000000000000000000000F /* GestureEditingCommitMonitor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GestureEditingCommitMonitor.swift; sourceTree = "<group>"; };
 		AC0000000000000000000010 /* GestureShortcutTagView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GestureShortcutTagView.swift; sourceTree = "<group>"; };
 		AC0000000000000000000011 /* GestureSignaturePicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GestureSignaturePicker.swift; sourceTree = "<group>"; };
+		AC00000000000000000000A0 /* GesturePickerPopover.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GesturePickerPopover.swift; sourceTree = "<group>"; };
 		AC0000000000000000000012 /* GestureSignaturePreview.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GestureSignaturePreview.swift; sourceTree = "<group>"; };
 		AC0000000000000000000013 /* GestureSignatureRecordingSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GestureSignatureRecordingSheet.swift; sourceTree = "<group>"; };
 		AC0000000000000000000014 /* GestureSignatureRecordingView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GestureSignatureRecordingView.swift; sourceTree = "<group>"; };
@@ -829,6 +831,7 @@
 				AC000000000000000000000F /* GestureEditingCommitMonitor.swift */,
 				AC0000000000000000000010 /* GestureShortcutTagView.swift */,
 				AC0000000000000000000011 /* GestureSignaturePicker.swift */,
+				AC00000000000000000000A0 /* GesturePickerPopover.swift */,
 				AC0000000000000000000012 /* GestureSignaturePreview.swift */,
 				AC0000000000000000000013 /* GestureSignatureRecordingSheet.swift */,
 				AC0000000000000000000014 /* GestureSignatureRecordingView.swift */,
@@ -1310,6 +1313,7 @@
 				BC000000000000000000000D /* GestureShortcutRecorder.swift in Sources */,
 				BC0000000000000000000010 /* GestureShortcutTagView.swift in Sources */,
 				BC0000000000000000000011 /* GestureSignaturePicker.swift in Sources */,
+				BC00000000000000000000A0 /* GesturePickerPopover.swift in Sources */,
 				BC0000000000000000000023 /* GestureTriggerButton.swift in Sources */,
 				BC0000000000000000000024 /* GestureActionPicker.swift in Sources */,
 				BC0000000000000000000012 /* GestureSignaturePreview.swift in Sources */,

@@ -46,8 +46,6 @@ struct GestureActionPicker: View {
         .help(actionHelpText)
         .popover(isPresented: $isPopoverPresented, arrowEdge: .bottom) {
             popoverContent
-                .frame(width: 308)
-                .padding(12)
         }
         .sheet(isPresented: $isShellEditorSheetPresented) {
             GestureShellScriptEditorSheet(
@@ -97,23 +95,15 @@ struct GestureActionPicker: View {
     }
 
     private var popoverContent: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Text(l10n.string(.actionTypeLabel))
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-
-                Picker("", selection: $selectedKind) {
-                    ForEach(GestureActionKind.allCases) { kind in
-                        Text(localizedKindName(kind)).tag(kind)
-                    }
+        GesturePickerPopover(title: l10n.string(.actionTypeLabel), contentWidth: 308) {
+            Picker(l10n.string(.actionTypeLabel), selection: $selectedKind) {
+                ForEach(GestureActionKind.allCases) { kind in
+                    Text(localizedKindName(kind)).tag(kind)
                 }
-                .labelsHidden()
-                .frame(maxWidth: .infinity)
             }
-
-            Divider()
-
+            .labelsHidden()
+            .frame(maxWidth: .infinity)
+        } content: {
             switch selectedKind {
             case .keyboardShortcut:
                 keyboardShortcutEditor
@@ -309,11 +299,7 @@ struct GestureActionPicker: View {
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(isSelected ? Color.accentColor.opacity(0.14) : Color.clear)
-                    )
-                    .contentShape(Rectangle())
+                    .modifier(GesturePickerOptionHighlight(isSelected: isSelected))
                 }
                 .buttonStyle(.plain)
             }
@@ -362,11 +348,7 @@ struct GestureActionPicker: View {
                                     }
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 5)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .fill(isSelected ? Color.accentColor.opacity(0.14) : Color.clear)
-                                    )
-                                    .contentShape(Rectangle())
+                                    .modifier(GesturePickerOptionHighlight(isSelected: isSelected))
                                 }
                                 .buttonStyle(.plain)
                             }

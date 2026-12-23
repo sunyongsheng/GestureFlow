@@ -13,11 +13,11 @@ struct GestureSignaturePicker: View {
     @State private var isPopoverPresented = false
     @State private var isRecordingSheetPresented = false
     @State private var scrollTargetID: String?
-    @State private var isAddCustomSignatureButtonHovered = false
 
     private let columnCount = 4
     private let columnWidth: CGFloat = 34
     private let columnSpacing: CGFloat = 6
+    private let scrollBarGutter: CGFloat = 10
 
     private var columns: [GridItem] {
         Array(repeating: GridItem(.fixed(columnWidth), spacing: columnSpacing), count: columnCount)
@@ -42,7 +42,14 @@ struct GestureSignaturePicker: View {
         .accessibilityLabel(l10n.localizedDisplayName(for: selection))
         .help(l10n.localizedDisplayName(for: selection))
         .popover(isPresented: $isPopoverPresented, arrowEdge: .bottom) {
-            signatureSelectionGrid
+            GesturePickerPopover(
+                title: l10n.string(.gesturesColumnSignature),
+                contentWidth: gridWidth + scrollBarGutter
+            ) {
+                EmptyView()
+            } content: {
+                signatureSelectionGrid
+            }
         }
         .sheet(isPresented: $isRecordingSheetPresented) {
             GestureSignatureRecordingSheet(
@@ -85,9 +92,9 @@ struct GestureSignaturePicker: View {
                     }
                 }
                 .frame(width: gridWidth)
-                .frame(maxWidth: .infinity)
-                .padding(12)
             }
+            .frame(height: 276)
+            .contentMargins(.trailing, scrollBarGutter, for: .scrollContent)
             .narrowVerticalScrollBar()
             .onChange(of: scrollTargetID) { _, targetID in
                 guard let targetID else { return }
@@ -97,8 +104,6 @@ struct GestureSignaturePicker: View {
                 scrollTargetID = nil
             }
         }
-        .frame(width: gridWidth + 24, height: 300)
-        .background(Color(nsColor: .controlBackgroundColor))
     }
 
     private func builtInCell(option: GestureSignatureOption) -> some View {
@@ -126,34 +131,18 @@ struct GestureSignaturePicker: View {
     }
 
     private var addCustomSignatureButton: some View {
-        Image(systemName: "plus")
-            .font(.system(size: 14, weight: .semibold))
-            .frame(width: 34, height: 34)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(addCustomSignatureButtonBackground)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1)
-            )
-            .contentShape(Rectangle())
-            .scaleEffect(isAddCustomSignatureButtonHovered ? 1.12 : 1)
-            .animation(.easeOut(duration: 0.14), value: isAddCustomSignatureButtonHovered)
-            .onHover { isAddCustomSignatureButtonHovered = $0 }
-            .onTapGesture {
-                isRecordingSheetPresented = true
-            }
-            .help(l10n.string(.gesturesDrawCustomSignatureHelp))
-            .accessibilityLabel(l10n.string(.gesturesDrawCustomSignatureAccessibility))
-            .accessibilityAddTraits(.isButton)
-    }
-
-    private var addCustomSignatureButtonBackground: Color {
-        if isAddCustomSignatureButtonHovered {
-            return Color(nsColor: .quaternarySystemFill)
+        Button {
+            isRecordingSheetPresented = true
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 34, height: 34)
+                .modifier(GesturePickerOptionHighlight(idleFill: Color(nsColor: .quaternarySystemFill)))
         }
-        return Color(nsColor: .windowBackgroundColor)
+        .buttonStyle(.plain)
+        .help(l10n.string(.gesturesDrawCustomSignatureHelp))
+        .accessibilityLabel(l10n.string(.gesturesDrawCustomSignatureAccessibility))
     }
 
     private func handleRecordingConfirm(_ signature: GestureSignature) {
@@ -190,27 +179,23 @@ private struct GestureSignaturePopoverCell: View {
     let isSelected: Bool
     let onSelect: () -> Void
 
-    @State private var isHovered = false
-
     private let glyphSize = GestureSignatureGlyphRenderer.popoverSize
 
     var body: some View {
-        preview
-            .frame(width: 34, height: 34)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(backgroundColor)
-            )
-            .contentShape(Rectangle())
-            .scaleEffect(isHovered ? 1.12 : 1)
-            .animation(.easeOut(duration: 0.14), value: isHovered)
-            .onHover { hovering in
-                isHovered = hovering
-            }
-            .onTapGesture(perform: onSelect)
-            .help(displayName)
-            .accessibilityLabel(displayName)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        Button(action: onSelect) {
+            preview
+                .frame(width: 34, height: 34)
+                .modifier(
+                    GesturePickerOptionHighlight(
+                        isSelected: isSelected,
+                        idleFill: Color(nsColor: .quaternarySystemFill)
+                    )
+                )
+        }
+        .buttonStyle(.plain)
+        .help(displayName)
+        .accessibilityLabel(displayName)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var preview: some View {
@@ -219,16 +204,6 @@ private struct GestureSignaturePopoverCell: View {
             .interpolation(.high)
             .antialiased(true)
             .frame(width: glyphSize.width, height: glyphSize.height)
-    }
-
-    private var backgroundColor: Color {
-        if isSelected {
-            return Color.accentColor.opacity(isHovered ? 0.22 : 0.16)
-        }
-        if isHovered {
-            return Color(nsColor: .quaternarySystemFill)
-        }
-        return Color(nsColor: .windowBackgroundColor)
     }
 }
 
