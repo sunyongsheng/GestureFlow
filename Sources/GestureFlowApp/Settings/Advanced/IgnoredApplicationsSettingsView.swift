@@ -47,6 +47,7 @@ struct IgnoredApplicationsSettingsView: View {
             } label: {
                 Image(systemName: "minus.circle")
             }
+            .focusEffectDisabled()
             .buttonStyle(.plain)
             .help(l10n.string(.advancedIgnoredAppsRemoveHelp))
         }
@@ -60,6 +61,7 @@ struct IgnoredApplicationsSettingsView: View {
             Label(l10n.string(.advancedIgnoredAppsAdd), systemImage: "plus")
                 .foregroundStyle(.primary)
         }
+        .focusEffectDisabled()
         .buttonStyle(.plain)
         .fixedSize()
         .popover(isPresented: $isAddApplicationPopoverPresented, arrowEdge: .bottom) {
@@ -84,6 +86,7 @@ struct IgnoredApplicationsSettingsView: View {
                     isAddApplicationPopoverPresented = false
                     viewModel.addIgnoredApplicationFromPanel()
                 }
+                .focusEffectDisabled()
                 .controlSize(.small)
             }
             .frame(width: 308, alignment: .leading)

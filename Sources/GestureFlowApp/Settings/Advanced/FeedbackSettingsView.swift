@@ -171,6 +171,7 @@ private struct TrailColorPickerControl: View {
             }
             .contentShape(Rectangle())
         }
+        .focusEffectDisabled()
         .buttonStyle(.plain)
         .fixedSize()
         .background {

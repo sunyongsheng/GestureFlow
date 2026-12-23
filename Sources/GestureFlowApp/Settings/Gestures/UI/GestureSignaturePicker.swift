@@ -38,6 +38,7 @@ struct GestureSignaturePicker: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .focusEffectDisabled()
         .buttonStyle(.plain)
         .accessibilityLabel(l10n.localizedDisplayName(for: selection))
         .help(l10n.localizedDisplayName(for: selection))
@@ -140,6 +141,7 @@ struct GestureSignaturePicker: View {
                 .frame(width: 34, height: 34)
                 .modifier(GesturePickerOptionHighlight(idleFill: Color(nsColor: .quaternarySystemFill)))
         }
+        .focusEffectDisabled()
         .buttonStyle(.plain)
         .help(l10n.string(.gesturesDrawCustomSignatureHelp))
         .accessibilityLabel(l10n.string(.gesturesDrawCustomSignatureAccessibility))
@@ -192,6 +194,7 @@ private struct GestureSignaturePopoverCell: View {
                     )
                 )
         }
+        .focusEffectDisabled()
         .buttonStyle(.plain)
         .help(displayName)
         .accessibilityLabel(displayName)

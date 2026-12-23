@@ -24,6 +24,14 @@ struct GestureSettingsView: View {
             splitResizeHandle
             gestureList
         }
+        .onChange(of: actionPopoverGestureID) { _, gestureID in
+            // Dismissing the popover can make AppKit focus the settings sidebar.
+            guard gestureID == nil,
+                  let window = NSApp.keyWindow,
+                  let list = window.firstResponder as? NSTableView,
+                  list.effectiveStyle == .sourceList else { return }
+            window.makeFirstResponder(nil)
+        }
     }
 
     private var splitResizeHandle: some View {
@@ -68,6 +76,7 @@ struct GestureSettingsView: View {
                     Image(systemName: "plus")
                         .frame(height: 12)
                 }
+                .focusEffectDisabled()
                 .help(l10n.string(.gesturesAddApplication))
                 .accessibilityLabel(l10n.string(.gesturesAddApplication))
             }
@@ -123,6 +132,7 @@ struct GestureSettingsView: View {
             Button(action: onDelete) {
                 Image(systemName: "minus.circle")
             }
+            .focusEffectDisabled()
             .buttonStyle(.plain)
             .help(l10n.string(.gesturesDeleteApplicationHelp))
         }
@@ -142,6 +152,7 @@ struct GestureSettingsView: View {
                     commitEditingGestureIfNeeded(leaving: nil)
                     isRestoreDefaultsConfirmationPresented = true
                 }
+                .focusEffectDisabled()
 
                 Button {
                     commitEditingGestureIfNeeded(leaving: nil)
@@ -152,6 +163,7 @@ struct GestureSettingsView: View {
                     Image(systemName: "plus")
                         .frame(height: 12)
                 }
+                .focusEffectDisabled()
                 .help(l10n.string(.gesturesAddGestureHelp))
 
                 Button {
@@ -160,6 +172,7 @@ struct GestureSettingsView: View {
                     Image(systemName: "minus")
                         .frame(height: 12)
                 }
+                .focusEffectDisabled()
                 .help(l10n.string(.gesturesDeleteGestureHelp))
                 .disabled(selectedGestureIDs.isEmpty)
             }

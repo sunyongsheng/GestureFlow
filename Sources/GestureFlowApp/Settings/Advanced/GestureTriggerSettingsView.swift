@@ -22,6 +22,7 @@ struct GestureTriggerSettingsView: View {
                             Text(l10n.localizedDisplayName(for: target)).tag(target)
                         }
                     }
+                    .focusEffectDisabled()
                     .labelsHidden()
                     .pickerStyle(.menu)
                     .fixedSize()

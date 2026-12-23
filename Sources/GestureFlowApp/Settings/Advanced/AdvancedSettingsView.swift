@@ -50,6 +50,7 @@ struct AdvancedSettingsView: View {
             Button(l10n.string(.settingsRestoreDefaults)) {
                 isRestoreDefaultsConfirmationPresented = true
             }
+            .focusEffectDisabled()
             .buttonStyle(.bordered)
         }
     }

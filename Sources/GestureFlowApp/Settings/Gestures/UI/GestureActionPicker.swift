@@ -42,6 +42,7 @@ struct GestureActionPicker: View {
                 displayNameForBundleIdentifier: displayNameForBundleIdentifier
             )
         }
+        .focusEffectDisabled()
         .buttonStyle(.plain)
         .help(actionHelpText)
         .popover(isPresented: $isPopoverPresented, arrowEdge: .bottom) {
@@ -101,6 +102,7 @@ struct GestureActionPicker: View {
                     Text(localizedKindName(kind)).tag(kind)
                 }
             }
+            .focusEffectDisabled()
             .labelsHidden()
             .frame(maxWidth: .infinity)
         } content: {
@@ -161,6 +163,7 @@ struct GestureActionPicker: View {
                             )
                     )
                 }
+                .focusEffectDisabled()
                 .buttonStyle(.plain)
 
                 if shortcutDraft.isRecorded {
@@ -168,6 +171,7 @@ struct GestureActionPicker: View {
                         shortcutDraft = KeyboardShortcutAction(keyCode: 0, modifiers: [])
                         isRecordingShortcut = true
                     }
+                    .focusEffectDisabled()
                     .controlSize(.small)
                 }
             }
@@ -230,6 +234,7 @@ struct GestureActionPicker: View {
                         isPopoverPresented = false
                     }
                 }
+                .focusEffectDisabled()
                 .controlSize(.small)
 
                 Spacer()
@@ -239,6 +244,7 @@ struct GestureActionPicker: View {
                     onCommitAction(.openApplication(OpenApplicationAction(bundleIdentifier: appBundleIDDraft)))
                     isPopoverPresented = false
                 }
+                .focusEffectDisabled()
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .disabled(appBundleIDDraft.isEmpty)
@@ -268,6 +274,7 @@ struct GestureActionPicker: View {
                 Button(l10n.string(.actionDone)) {
                     commitURLDraft()
                 }
+                .focusEffectDisabled()
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .disabled(urlDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -301,6 +308,7 @@ struct GestureActionPicker: View {
                     .padding(.vertical, 6)
                     .modifier(GesturePickerOptionHighlight(isSelected: isSelected))
                 }
+                .focusEffectDisabled()
                 .buttonStyle(.plain)
             }
         }
@@ -350,6 +358,7 @@ struct GestureActionPicker: View {
                                     .padding(.vertical, 5)
                                     .modifier(GesturePickerOptionHighlight(isSelected: isSelected))
                                 }
+                                .focusEffectDisabled()
                                 .buttonStyle(.plain)
                             }
                         }
@@ -375,6 +384,7 @@ struct GestureActionPicker: View {
                 Button(l10n.string(.actionDone)) {
                     commitRunShortcutDraft()
                 }
+                .focusEffectDisabled()
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .disabled(runShortcutNameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -393,6 +403,7 @@ struct GestureActionPicker: View {
                         Text(shell).tag(shell)
                     }
                 }
+                .focusEffectDisabled()
                 .labelsHidden()
                 .frame(maxWidth: .infinity)
             }
@@ -415,6 +426,7 @@ struct GestureActionPicker: View {
                     isPopoverPresented = false
                     isShellEditorSheetPresented = true
                 }
+                .focusEffectDisabled()
                 .controlSize(.small)
 
                 Spacer()
@@ -433,6 +445,7 @@ struct GestureActionPicker: View {
                     )
                     isPopoverPresented = false
                 }
+                .focusEffectDisabled()
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .disabled(scriptDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -716,6 +729,7 @@ private struct GestureShellScriptEditorSheet: View {
                             Text(option).tag(option)
                         }
                     }
+                    .focusEffectDisabled()
                     .labelsHidden()
                 }
 
@@ -728,6 +742,7 @@ private struct GestureShellScriptEditorSheet: View {
                             Text(l10n.format(.actionShellTimeoutSecondsFormat, seconds)).tag(seconds)
                         }
                     }
+                    .focusEffectDisabled()
                     .labelsHidden()
                     .frame(width: 88)
                 }
@@ -753,10 +768,12 @@ private struct GestureShellScriptEditorSheet: View {
             HStack {
                 Spacer()
                 Button(l10n.string(.settingsCancel), role: .cancel, action: onCancel)
+                    .focusEffectDisabled()
                     .keyboardShortcut(.cancelAction)
                 Button(l10n.string(.actionSave)) {
                     onSave(shell, script, timeoutSeconds)
                 }
+                .focusEffectDisabled()
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

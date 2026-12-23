@@ -20,6 +20,7 @@ struct PermissionGuideView: View {
             Button(l10n.string(.permissionGuideRequestButton)) {
                 viewModel.requestAccessibilityPermission()
             }
+            .focusEffectDisabled()
             .disabled(viewModel.isAccessibilityTrusted)
         }
         .padding(12)

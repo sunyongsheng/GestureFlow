@@ -19,6 +19,7 @@ struct GestureSignatureRecordingSheet: View {
                 Button(l10n.string(.gesturesRecordingSheetCancel), role: .cancel) {
                     onCancel()
                 }
+                .focusEffectDisabled()
                 .keyboardShortcut(.cancelAction)
 
                 Spacer()
@@ -27,6 +28,7 @@ struct GestureSignatureRecordingSheet: View {
                     guard let recognizedSignature else { return }
                     onConfirm(recognizedSignature)
                 }
+                .focusEffectDisabled()
                 .keyboardShortcut(.defaultAction)
                 .disabled(recognizedSignature == nil)
             }

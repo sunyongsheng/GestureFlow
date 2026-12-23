@@ -24,6 +24,7 @@ struct GestureTriggerButton: View {
                         )
                 )
         }
+        .focusEffectDisabled()
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .help(helpText)

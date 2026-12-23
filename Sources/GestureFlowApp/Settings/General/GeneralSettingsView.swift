@@ -95,6 +95,7 @@ struct GeneralSettingsView: View {
                                 systemImage: "arrow.up.right.square"
                             )
                         }
+                        .focusEffectDisabled()
                         .buttonStyle(.borderedProminent)
                         .controlSize(.regular)
                         .fixedSize()
@@ -151,6 +152,7 @@ struct GeneralSettingsView: View {
                             Text(language.nativeDisplayName).tag(language)
                         }
                     }
+                    .focusEffectDisabled()
                     .labelsHidden()
                     .frame(maxWidth: 220, alignment: .trailing)
                 }
@@ -175,6 +177,7 @@ struct GeneralSettingsView: View {
                     Button(l10n.string(.generalConfigDirectoryApplyButton)) {
                         viewModel.confirmConfigurationDirectoryChange()
                     }
+                    .focusEffectDisabled()
                     .buttonStyle(.borderedProminent)
                     .controlSize(.regular)
                     .disabled(
@@ -191,6 +194,7 @@ struct GeneralSettingsView: View {
                     Button(l10n.string(.generalConfigDirectoryDefaultPresetButton)) {
                         viewModel.prefillDefaultConfigurationDirectory()
                     }
+                    .focusEffectDisabled()
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .disabled(viewModel.isRelocatingConfigurationDirectory)
@@ -198,6 +202,7 @@ struct GeneralSettingsView: View {
                     Button(l10n.string(.generalConfigDirectoryXDGPresetButton)) {
                         viewModel.prefillXDGConfigurationDirectory()
                     }
+                    .focusEffectDisabled()
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .disabled(viewModel.isRelocatingConfigurationDirectory)
@@ -248,6 +253,7 @@ struct GeneralSettingsView: View {
                     .background(Color(nsColor: .systemRed))
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
+            .focusEffectDisabled()
             .buttonStyle(.plain)
         }
     }

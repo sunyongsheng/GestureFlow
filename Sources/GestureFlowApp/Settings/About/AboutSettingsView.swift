@@ -30,6 +30,7 @@ struct AboutSettingsView: View {
                             }) {
                                 Text(l10n.string(.aboutCheckForUpdatesButton))
                             }
+                            .focusEffectDisabled()
                             .buttonStyle(.bordered)
                             .controlSize(.regular)
                             .disabled(!viewModel.canCheckForUpdates)
@@ -62,6 +63,7 @@ struct AboutSettingsView: View {
                                 .foregroundColor(.secondary)
                         }
                     }
+                    .focusEffectDisabled()
                     .buttonStyle(.plain)
                     .foregroundStyle(.primary)
                     .frame(height: 24)

@@ -33,6 +33,7 @@ struct ApplicationPickerList: View {
                         )
                         .contentShape(Rectangle())
                     }
+                    .focusEffectDisabled()
                     .buttonStyle(.plain)
                 }
             }
