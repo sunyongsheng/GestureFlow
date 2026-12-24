@@ -2,6 +2,13 @@
 
 All notable changes to GestureFlow are documented in this file.
 
+## [0.6.0] - 2026-12-24
+
+- Redesigned the menu bar icon around the gesture trail.
+- Unified the appearance of the gesture and action pickers.
+- Fixed the Settings sidebar jumping when a section was expanded.
+- Removed unwanted focus outlines from Settings buttons while preserving keyboard navigation.
+
 ## [0.5.0] - 2026-12-22
 
 - Assign gestures to open apps or URLs, run system commands, launch macOS shortcuts, or execute shell scripts, in addition to sending keyboard shortcuts.
