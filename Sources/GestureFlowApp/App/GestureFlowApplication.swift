@@ -304,6 +304,7 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
 
     private func quitApplication() {
         cancelTimedPause()
+        appUpdateService.stopAutomaticUpdates()
         stopGestureEngine(persistUserPreference: false)
         terminateApplication(application)
     }

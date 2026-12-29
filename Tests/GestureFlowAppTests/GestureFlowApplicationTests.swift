@@ -984,6 +984,110 @@ final class GestureFlowApplicationTests: XCTestCase {
         XCTAssertEqual(scheduler.frequency, .daily)
     }
 
+    func testTerminationNotificationStopsRunningUpdateScheduler() throws {
+        let fileURL = try makeTemporaryConfigURL()
+        let store = AppConfigurationStore(fileURL: fileURL)
+        let permissionService = PermissionService(
+            trustCheck: { true },
+            permissionPrompt: {}
+        )
+        let eventTap = ApplicationSpyMouseEventTapController()
+        let gestureEngine = GestureEngine(
+            appConfigurationProvider: { AppConfiguration() },
+            gestureConfigurationProvider: { GestureConfiguration.defaultTemplate },
+            permissionService: permissionService,
+            eventTap: eventTap
+        )
+        let suiteName = "test.app.termination-update.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        addTeardownBlock {
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let preferences = UpdatePreferencesStore(defaults: defaults)
+        preferences.automaticUpdateFrequency = .weekly
+        preferences.lastUpdateCheckDate = Date()
+        let scheduler = UpdateScheduler(
+            frequency: .weekly,
+            heartbeatInterval: 3600,
+            wakeNotificationCenter: NotificationCenter()
+        )
+        let updateService = AppUpdateService(
+            releaseClient: StubGitHubReleaseClient(),
+            updateController: StubAppUpdateController(),
+            preferencesStore: preferences,
+            scheduler: scheduler,
+            currentAppVersion: "0.6.0"
+        )
+        let notificationCenter = NotificationCenter()
+        let application = GestureFlowApplication(
+            appConfigurationStore: store,
+            permissionService: permissionService,
+            appUpdateService: updateService,
+            injectedGestureEngine: gestureEngine,
+            notificationCenter: notificationCenter,
+            terminationNotificationName: .testApplicationWillTerminate,
+            showSettings: { _, _ in }
+        )
+
+        application.launch()
+        XCTAssertTrue(scheduler.isRunning)
+
+        notificationCenter.post(name: .testApplicationWillTerminate, object: nil)
+        XCTAssertFalse(scheduler.isRunning)
+    }
+
+    func testQuitMenuItemStopsRunningUpdateScheduler() throws {
+        let fileURL = try makeTemporaryConfigURL()
+        let store = AppConfigurationStore(fileURL: fileURL)
+        let permissionService = PermissionService(
+            trustCheck: { true },
+            permissionPrompt: {}
+        )
+        let eventTap = ApplicationSpyMouseEventTapController()
+        let gestureEngine = GestureEngine(
+            appConfigurationProvider: { AppConfiguration() },
+            gestureConfigurationProvider: { GestureConfiguration.defaultTemplate },
+            permissionService: permissionService,
+            eventTap: eventTap
+        )
+        let suiteName = "test.app.quit-update.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        addTeardownBlock {
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let preferences = UpdatePreferencesStore(defaults: defaults)
+        preferences.automaticUpdateFrequency = .weekly
+        preferences.lastUpdateCheckDate = Date()
+        let scheduler = UpdateScheduler(
+            frequency: .weekly,
+            heartbeatInterval: 3600,
+            wakeNotificationCenter: NotificationCenter()
+        )
+        let updateService = AppUpdateService(
+            releaseClient: StubGitHubReleaseClient(),
+            updateController: StubAppUpdateController(),
+            preferencesStore: preferences,
+            scheduler: scheduler,
+            currentAppVersion: "0.6.0"
+        )
+        var terminateCallCount = 0
+        let application = GestureFlowApplication(
+            appConfigurationStore: store,
+            permissionService: permissionService,
+            appUpdateService: updateService,
+            injectedGestureEngine: gestureEngine,
+            terminateApplication: { _ in terminateCallCount += 1 },
+            showSettings: { _, _ in }
+        )
+
+        application.launch()
+        XCTAssertTrue(scheduler.isRunning)
+
+        application.statusBarController?.performMenuItem(tag: .quit)
+        XCTAssertEqual(terminateCallCount, 1)
+        XCTAssertFalse(scheduler.isRunning)
+    }
+
     private func makeDisabledAppUpdateService() -> AppUpdateService {
         let suiteName = "GestureFlowApplicationTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

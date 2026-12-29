@@ -406,6 +406,243 @@ final class AppUpdateServiceTests: XCTestCase {
         XCTAssertEqual(client.fetchCount, 0)
         XCTAssertNil(controller.lastAppcastURL)
     }
+
+    // MARK: - In-Flight Deduplication & Cancellation Protection
+
+    func testInFlightAutomaticCheckDeduplicatesConcurrentCallsAndCleansUpAfterCompletion() async {
+        var currentDate = baseDate
+        let client = ControlledReleaseClient()
+        let controller = MockUpdateController()
+        let preferences = makePreferencesStore(frequency: .weekly, lastCheckDate: nil)
+        let scheduler = makeScheduler(frequency: .weekly, now: { currentDate })
+        let release = makeRelease(version: SemanticVersion(major: 0, minor: 3, patch: 0))
+        let service = AppUpdateService(
+            releaseClient: client,
+            updateController: controller,
+            preferencesStore: preferences,
+            scheduler: scheduler,
+            currentAppVersion: "0.2.0",
+            now: { currentDate }
+        )
+        defer { service.stopAutomaticUpdates() }
+
+        let initialTask = service.startAutomaticUpdatesIfNeeded()
+        XCTAssertNotNil(initialTask)
+        await client.waitUntilFetchStarted(count: 1)
+
+        // Concurrent wake/heartbeat check and frequency switch while first check is in flight
+        // must reuse the active check instead of issuing duplicate requests.
+        let concurrentBackground = Task {
+            await service.checkForUpdatesInBackground()
+        }
+        let switchTask = service.setAutomaticUpdateFrequency(.daily)
+        XCTAssertNotNil(switchTask)
+
+        await Task.yield()
+        let fetchCountWhileInFlight = await client.fetchCount
+        XCTAssertEqual(fetchCountWhileInFlight, 1)
+
+        await client.resumeNextFetch(with: .success(release))
+        await initialTask?.value
+        await switchTask?.value
+        await concurrentBackground.value
+
+        let fetchCountAfterFirst = await client.fetchCount
+        XCTAssertEqual(fetchCountAfterFirst, 1)
+        XCTAssertEqual(controller.checkedURLs, [release.appcastURL])
+        XCTAssertEqual(preferences.lastUpdateCheckDate, currentDate)
+
+        // After completion, advancing past the daily interval allows a fresh check.
+        currentDate = currentDate.addingTimeInterval(86_400)
+        let followUp = Task {
+            await service.checkForUpdatesInBackground()
+        }
+        await client.waitUntilFetchStarted(count: 2)
+        await client.resumeNextFetch(with: .success(makeRelease(version: SemanticVersion(major: 0, minor: 2, patch: 0))))
+        await followUp.value
+
+        let finalFetchCount = await client.fetchCount
+        XCTAssertEqual(finalFetchCount, 2)
+        XCTAssertEqual(preferences.lastUpdateCheckDate, currentDate)
+    }
+
+    func testSwitchingToOffCancelsInFlightCheckAndSkipsTimestampAndSparkle() async {
+        let now = baseDate
+        let client = ControlledReleaseClient()
+        let controller = MockUpdateController()
+        let preferences = makePreferencesStore(frequency: .weekly, lastCheckDate: nil)
+        let scheduler = makeScheduler(frequency: .weekly, now: { now })
+        let release = makeRelease(version: SemanticVersion(major: 0, minor: 3, patch: 0))
+        let service = AppUpdateService(
+            releaseClient: client,
+            updateController: controller,
+            preferencesStore: preferences,
+            scheduler: scheduler,
+            currentAppVersion: "0.2.0",
+            now: { now }
+        )
+
+        let task = service.startAutomaticUpdatesIfNeeded()
+        XCTAssertNotNil(task)
+        await client.waitUntilFetchStarted(count: 1)
+
+        service.setAutomaticUpdateFrequency(.off)
+        XCTAssertFalse(scheduler.isRunning)
+
+        // Even if the in-flight request resolves with a newer release instead of throwing CancellationError,
+        // the service must ignore the stale response.
+        await client.resumeNextFetch(with: .success(release))
+        await task?.value
+
+        XCTAssertNil(preferences.lastUpdateCheckDate)
+        XCTAssertTrue(controller.checkedURLs.isEmpty)
+    }
+
+    func testStopAutomaticUpdatesCancelsInFlightCheckAndSkipsTimestampAndSparkle() async {
+        let now = baseDate
+        let previousCheck = now.addingTimeInterval(-10 * 86_400)
+        let client = ControlledReleaseClient()
+        let controller = MockUpdateController()
+        let preferences = makePreferencesStore(frequency: .weekly, lastCheckDate: previousCheck)
+        let scheduler = makeScheduler(frequency: .weekly, now: { now })
+        let release = makeRelease(version: SemanticVersion(major: 0, minor: 3, patch: 0))
+        let service = AppUpdateService(
+            releaseClient: client,
+            updateController: controller,
+            preferencesStore: preferences,
+            scheduler: scheduler,
+            currentAppVersion: "0.2.0",
+            now: { now }
+        )
+
+        let task = service.startAutomaticUpdatesIfNeeded()
+        XCTAssertNotNil(task)
+        await client.waitUntilFetchStarted(count: 1)
+
+        service.stopAutomaticUpdates()
+        XCTAssertFalse(scheduler.isRunning)
+
+        await client.resumeNextFetch(with: .success(release))
+        await task?.value
+
+        XCTAssertEqual(preferences.lastUpdateCheckDate, previousCheck)
+        XCTAssertTrue(controller.checkedURLs.isEmpty)
+    }
+
+    func testCancelledCheckDoesNotClearSubsequentActiveCheck() async {
+        let now = baseDate
+        let client = ControlledReleaseClient()
+        let controller = MockUpdateController()
+        let preferences = makePreferencesStore(frequency: .weekly, lastCheckDate: nil)
+        let scheduler = makeScheduler(frequency: .weekly, now: { now })
+        let releaseA = makeRelease(version: SemanticVersion(major: 0, minor: 3, patch: 0), url: "https://example.com/a.xml")
+        let releaseB = makeRelease(version: SemanticVersion(major: 0, minor: 4, patch: 0), url: "https://example.com/b.xml")
+        let service = AppUpdateService(
+            releaseClient: client,
+            updateController: controller,
+            preferencesStore: preferences,
+            scheduler: scheduler,
+            currentAppVersion: "0.2.0",
+            now: { now }
+        )
+        defer { service.stopAutomaticUpdates() }
+
+        let taskA = service.startAutomaticUpdatesIfNeeded()
+        await client.waitUntilFetchStarted(count: 1)
+
+        service.setAutomaticUpdateFrequency(.off)
+        let taskB = service.setAutomaticUpdateFrequency(.daily)
+        await client.waitUntilFetchStarted(count: 2)
+
+        // Complete the cancelled task A first; it must not write state or clear task B's active tracking.
+        await client.resumeNextFetch(with: .success(releaseA))
+        await taskA?.value
+
+        XCTAssertNil(preferences.lastUpdateCheckDate)
+        XCTAssertTrue(controller.checkedURLs.isEmpty)
+
+        // Triggering a concurrent background check while B is still in flight must deduplicate against B.
+        let deduplicated = Task {
+            await service.checkForUpdatesInBackground()
+        }
+        await Task.yield()
+        let fetchCountWhileBInFlight = await client.fetchCount
+        XCTAssertEqual(fetchCountWhileBInFlight, 2)
+
+        await client.resumeNextFetch(with: .success(releaseB))
+        await taskB?.value
+        await deduplicated.value
+
+        XCTAssertEqual(preferences.lastUpdateCheckDate, now)
+        XCTAssertEqual(controller.checkedURLs, [releaseB.appcastURL])
+    }
+
+    func testManualCheckCancelsInFlightAutomaticCheck() async {
+        var currentDate = baseDate
+        let client = ControlledReleaseClient()
+        let controller = MockUpdateController()
+        let preferences = makePreferencesStore(frequency: .weekly, lastCheckDate: nil)
+        let scheduler = makeScheduler(frequency: .weekly, now: { currentDate })
+        let backgroundRelease = makeRelease(version: SemanticVersion(major: 0, minor: 3, patch: 0))
+        let service = AppUpdateService(
+            releaseClient: client,
+            updateController: controller,
+            preferencesStore: preferences,
+            scheduler: scheduler,
+            currentAppVersion: "0.2.0",
+            now: { currentDate }
+        )
+        defer { service.stopAutomaticUpdates() }
+
+        let backgroundTask = service.startAutomaticUpdatesIfNeeded()
+        await client.waitUntilFetchStarted(count: 1)
+
+        let manualCheckDate = baseDate.addingTimeInterval(120)
+        currentDate = manualCheckDate
+        await service.checkForUpdates()
+
+        XCTAssertEqual(controller.checkedURLs, [GitHubReleaseClient.latestAppcastURL])
+        XCTAssertEqual(preferences.lastUpdateCheckDate, manualCheckDate)
+
+        // Resume the cancelled background fetch after advancing time; it must not overwrite the manual
+        // check timestamp or invoke Sparkle a second time.
+        currentDate = baseDate.addingTimeInterval(240)
+        await client.resumeNextFetch(with: .success(backgroundRelease))
+        await backgroundTask?.value
+
+        XCTAssertEqual(controller.checkedURLs, [GitHubReleaseClient.latestAppcastURL])
+        XCTAssertEqual(preferences.lastUpdateCheckDate, manualCheckDate)
+    }
+
+    func testAppcastParseFailureDoesNotUpdateLastCheckDate() async {
+        let now = baseDate
+        let previousCheck = now.addingTimeInterval(-10 * 86_400)
+        let parseErrors: [GitHubReleaseClientError] = [
+            .missingAppcastAsset,
+            .invalidTagName("not-a-semver"),
+            .invalidResponse
+        ]
+
+        for error in parseErrors {
+            let client = MockReleaseClient(result: .failure(error))
+            let controller = MockUpdateController()
+            let preferences = makePreferencesStore(frequency: .weekly, lastCheckDate: previousCheck)
+            let service = AppUpdateService(
+                releaseClient: client,
+                updateController: controller,
+                preferencesStore: preferences,
+                scheduler: makeScheduler(frequency: .weekly, now: { now }),
+                currentAppVersion: "0.2.0",
+                now: { now }
+            )
+
+            await service.checkForUpdatesInBackground()
+
+            XCTAssertEqual(client.fetchCount, 1)
+            XCTAssertTrue(controller.checkedURLs.isEmpty)
+            XCTAssertEqual(preferences.lastUpdateCheckDate, previousCheck)
+        }
+    }
 }
 
 private final class MockReleaseClient: GitHubReleaseFetching, @unchecked Sendable {
@@ -427,11 +664,63 @@ private final class MockReleaseClient: GitHubReleaseFetching, @unchecked Sendabl
     }
 }
 
+private actor ControlledReleaseClient: GitHubReleaseFetching {
+    private var startedCount = 0
+    private var pendingFetches: [CheckedContinuation<GitHubReleaseInfo, Error>] = []
+    private var startWaiters: [(targetCount: Int, continuation: CheckedContinuation<Void, Never>)] = []
+
+    var fetchCount: Int {
+        startedCount
+    }
+
+    func fetchLatestRelease() async throws -> GitHubReleaseInfo {
+        try await withCheckedThrowingContinuation { continuation in
+            startedCount += 1
+            pendingFetches.append(continuation)
+            notifyWaitersIfNeeded()
+        }
+    }
+
+    func waitUntilFetchStarted(count: Int) async {
+        if startedCount >= count {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            startWaiters.append((count, continuation))
+        }
+    }
+
+    func resumeNextFetch(with result: Result<GitHubReleaseInfo, Error>) {
+        guard !pendingFetches.isEmpty else {
+            XCTFail("No pending fetch to resume")
+            return
+        }
+        let continuation = pendingFetches.removeFirst()
+        continuation.resume(with: result)
+    }
+
+    private func notifyWaitersIfNeeded() {
+        var remaining: [(targetCount: Int, continuation: CheckedContinuation<Void, Never>)] = []
+        for waiter in startWaiters {
+            if startedCount >= waiter.targetCount {
+                waiter.continuation.resume()
+            } else {
+                remaining.append(waiter)
+            }
+        }
+        startWaiters = remaining
+    }
+}
+
 private final class MockUpdateController: AppUpdateControlling {
     var canCheckForUpdates = true
-    var lastAppcastURL: URL?
+    private(set) var checkedURLs: [URL] = []
+
+    var lastAppcastURL: URL? {
+        checkedURLs.last
+    }
 
     func checkForUpdates(appcastURL: URL) {
-        lastAppcastURL = appcastURL
+        checkedURLs.append(appcastURL)
     }
 }

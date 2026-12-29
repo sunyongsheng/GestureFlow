@@ -57,6 +57,7 @@ final class UpdateScheduler: @unchecked Sendable {
         let timer = Timer(timeInterval: heartbeatInterval, repeats: true) { _ in
             onTick()
         }
+        timer.tolerance = min(heartbeatInterval * 0.1, 300)
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
 
