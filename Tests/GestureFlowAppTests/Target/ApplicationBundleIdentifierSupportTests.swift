@@ -27,4 +27,34 @@ final class ApplicationBundleIdentifierSupportTests: XCTestCase {
             )
         )
     }
+
+    func testEnclosingApplicationURLResolvesOuterAppBundleForNestedSubApplication() {
+        let nestedURL = URL(
+            fileURLWithPath: "/Applications/WeChat.app/Contents/MacOS/WeChatAppEx.app"
+        )
+
+        XCTAssertEqual(
+            ApplicationBundleIdentifierSupport.enclosingApplicationURL(for: nestedURL),
+            URL(fileURLWithPath: "/Applications/WeChat.app")
+        )
+    }
+
+    func testEnclosingApplicationURLResolvesOutermostAppBundleForDeeplyNestedHelper() {
+        let deeplyNestedURL = URL(
+            fileURLWithPath: "/Applications/WeChat.app/Contents/MacOS/WeChatAppEx.app/Contents/Frameworks/WeChatAppEx Framework.framework/Versions/C/Helpers/WeApp.app"
+        )
+
+        XCTAssertEqual(
+            ApplicationBundleIdentifierSupport.enclosingApplicationURL(for: deeplyNestedURL),
+            URL(fileURLWithPath: "/Applications/WeChat.app")
+        )
+    }
+
+    func testEnclosingApplicationURLReturnsNilForTopLevelAppBundle() {
+        let topLevelURL = URL(fileURLWithPath: "/Applications/WeChat.app")
+
+        XCTAssertNil(
+            ApplicationBundleIdentifierSupport.enclosingApplicationURL(for: topLevelURL)
+        )
+    }
 }

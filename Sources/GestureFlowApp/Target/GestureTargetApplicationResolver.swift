@@ -30,6 +30,7 @@ struct WindowListEntry: Equatable {
 protocol RunningApplicationQuerying {
     func bundleIdentifier(forProcessIdentifier processIdentifier: Int32) -> String?
     func activationPolicy(forProcessIdentifier processIdentifier: Int32) -> NSApplication.ActivationPolicy?
+    func enclosingParentBundleIdentifier(forProcessIdentifier processIdentifier: Int32) -> String?
     func hasRegularRunningApplication(withBundleIdentifier bundleIdentifier: String) -> Bool
 }
 
@@ -182,10 +183,12 @@ final class GestureTargetApplicationResolver: GestureTargetResolving, @unchecked
         at screenPoint: CGPoint,
         windowCountAtPoint: Int
     ) -> ResolvedGestureTarget {
-        guard let accessibilityTarget = accessibilityQuery.applicationAtScreenPoint(screenPoint),
-              accessibilityTarget.isValid else {
+        guard let rawAccessibilityTarget = accessibilityQuery.applicationAtScreenPoint(screenPoint),
+              rawAccessibilityTarget.isValid else {
             return stackTarget
         }
+
+        let accessibilityTarget = regularizedTarget(rawAccessibilityTarget)
 
         guard stackTarget.isValid else {
             return accessibilityTarget
@@ -206,22 +209,49 @@ final class GestureTargetApplicationResolver: GestureTargetResolving, @unchecked
             return nil
         }
 
-        let bundleIdentifier = regularizedBundleIdentifier(forOwnerBundleIdentifier: ownerBundleIdentifier)
+        let bundleIdentifier = regularizedBundleIdentifier(
+            forOwnerBundleIdentifier: ownerBundleIdentifier,
+            processIdentifier: window.ownerPID
+        )
         return ResolvedGestureTarget(
             bundleIdentifier: bundleIdentifier,
             processIdentifier: window.ownerPID
         )
     }
 
-    private func regularizedBundleIdentifier(forOwnerBundleIdentifier ownerBundleIdentifier: String) -> String {
-        guard let parentBundleIdentifier = ApplicationBundleIdentifierSupport.parentBundleIdentifier(
+    private func regularizedTarget(_ target: ResolvedGestureTarget) -> ResolvedGestureTarget {
+        guard let bundleIdentifier = target.bundleIdentifier else {
+            return target
+        }
+        return ResolvedGestureTarget(
+            bundleIdentifier: regularizedBundleIdentifier(
+                forOwnerBundleIdentifier: bundleIdentifier,
+                processIdentifier: target.processIdentifier
+            ),
+            processIdentifier: target.processIdentifier
+        )
+    }
+
+    private func regularizedBundleIdentifier(
+        forOwnerBundleIdentifier ownerBundleIdentifier: String,
+        processIdentifier: Int32?
+    ) -> String {
+        if let processIdentifier,
+           let enclosingParent = runningApplicationQuery.enclosingParentBundleIdentifier(
+               forProcessIdentifier: processIdentifier
+           ),
+           runningApplicationQuery.hasRegularRunningApplication(withBundleIdentifier: enclosingParent)
+        {
+            return enclosingParent
+        }
+        if let parentBundleIdentifier = ApplicationBundleIdentifierSupport.parentBundleIdentifier(
             forHelperBundleIdentifier: ownerBundleIdentifier
         ),
             runningApplicationQuery.hasRegularRunningApplication(withBundleIdentifier: parentBundleIdentifier)
-        else {
-            return ownerBundleIdentifier
+        {
+            return parentBundleIdentifier
         }
-        return parentBundleIdentifier
+        return ownerBundleIdentifier
     }
 
     private func shouldDeferTarget(
@@ -297,6 +327,13 @@ private struct NSRunningApplicationQuery: RunningApplicationQuerying {
         NSRunningApplication(processIdentifier: pid_t(processIdentifier))?.activationPolicy
     }
 
+    func enclosingParentBundleIdentifier(forProcessIdentifier processIdentifier: Int32) -> String? {
+        guard let application = NSRunningApplication(processIdentifier: pid_t(processIdentifier)) else {
+            return nil
+        }
+        return ApplicationBundleIdentifierSupport.enclosingParentBundleIdentifier(for: application)
+    }
+
     func hasRegularRunningApplication(withBundleIdentifier bundleIdentifier: String) -> Bool {
         NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).contains {
             $0.activationPolicy == .regular
@@ -341,24 +378,10 @@ private struct AXApplicationQuery: AccessibilityApplicationQuerying {
             return nil
         }
 
-        let resolvedBundleIdentifier = regularizedBundleIdentifier(for: bundleIdentifier)
         return ResolvedGestureTarget(
-            bundleIdentifier: resolvedBundleIdentifier,
+            bundleIdentifier: bundleIdentifier,
             processIdentifier: processIdentifier
         )
-    }
-
-    private func regularizedBundleIdentifier(for ownerBundleIdentifier: String) -> String {
-        guard let parentBundleIdentifier = ApplicationBundleIdentifierSupport.parentBundleIdentifier(
-            forHelperBundleIdentifier: ownerBundleIdentifier
-        ),
-            NSRunningApplication.runningApplications(withBundleIdentifier: parentBundleIdentifier).contains(
-                where: { $0.activationPolicy == .regular }
-            )
-        else {
-            return ownerBundleIdentifier
-        }
-        return parentBundleIdentifier
     }
 }
 

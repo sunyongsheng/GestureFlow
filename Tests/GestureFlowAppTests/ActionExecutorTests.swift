@@ -251,6 +251,40 @@ final class ActionExecutorTests: XCTestCase {
         )
     }
 
+    func testKeyboardShortcutSkipsActivationWhenFrontmostIsNestedSubApplicationOfTarget() throws {
+        let keyEventPoster = SpyKeyboardEventPoster()
+        let processActivator = SpyProcessActivator()
+        let activationWaiter = ManualActivationWaiter()
+        let hostPID: pid_t = 13310
+        let nestedHelperPID: pid_t = 67004
+        let executor = ActionExecutor(
+            keyEventPoster: keyEventPoster,
+            processActivator: processActivator,
+            frontmostQuery: StubFrontmostApplicationQuery(
+                frontmost: FrontmostApplicationInfo(
+                    processIdentifier: nestedHelperPID,
+                    bundleIdentifier: "com.tencent.flue.WeApp",
+                    enclosingBundleIdentifier: "com.tencent.xinWeChat"
+                )
+            ),
+            activationWaiter: activationWaiter
+        )
+
+        try executor.execute(
+            .keyboardShortcut(KeyboardShortcutAction(keyCode: 13, modifiers: [.command])),
+            targetProcessIdentifier: hostPID,
+            targetBundleIdentifier: "com.tencent.xinWeChat",
+            gestureOriginScreenPoint: CGPoint(x: 300, y: 400)
+        )
+
+        XCTAssertTrue(processActivator.activatedProcessIdentifiers.isEmpty)
+        XCTAssertTrue(activationWaiter.waitedProcessIdentifiers.isEmpty)
+        XCTAssertEqual(
+            keyEventPoster.postedEvents.map(\.targetProcessIdentifier),
+            [nestedHelperPID, nestedHelperPID]
+        )
+    }
+
     func testWorkspaceActivationWaiterDeliversOnceWhenTargetActivates() {
         let notificationCenter = NotificationCenter()
         let waiter = WorkspaceActivationWaiter(notificationCenter: notificationCenter, timeout: 10)

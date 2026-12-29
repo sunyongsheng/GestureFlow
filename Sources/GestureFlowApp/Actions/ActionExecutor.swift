@@ -92,6 +92,7 @@ protocol ProcessActivating {
 struct FrontmostApplicationInfo: Equatable {
     var processIdentifier: pid_t
     var bundleIdentifier: String?
+    var enclosingBundleIdentifier: String? = nil
 }
 
 protocol FrontmostApplicationQuerying {
@@ -270,16 +271,19 @@ final class ActionExecutor: ActionExecuting {
         frontmost: FrontmostApplicationInfo,
         targetBundleIdentifier: String?
     ) -> Bool {
-        guard let frontmostBundle = frontmost.bundleIdentifier,
-              let targetBundle = targetBundleIdentifier else {
+        guard let targetBundle = targetBundleIdentifier else {
             return false
         }
-        if frontmostBundle == targetBundle {
+        if frontmost.bundleIdentifier == targetBundle {
             return true
         }
-        if let parentOfFrontmost = ApplicationBundleIdentifierSupport.parentBundleIdentifier(
-            forHelperBundleIdentifier: frontmostBundle
-        ), parentOfFrontmost == targetBundle {
+        if frontmost.enclosingBundleIdentifier == targetBundle {
+            return true
+        }
+        if let frontmostBundle = frontmost.bundleIdentifier,
+           let parentOfFrontmost = ApplicationBundleIdentifierSupport.parentBundleIdentifier(
+               forHelperBundleIdentifier: frontmostBundle
+           ), parentOfFrontmost == targetBundle {
             return true
         }
         return false
@@ -439,10 +443,13 @@ private enum ApplicationActivationSupport {
         }
 
         let candidateBundleIdentifiers = [
-            bundleIdentifier,
+            ApplicationBundleIdentifierSupport.enclosingParentBundleIdentifier(
+                for: application
+            ),
             ApplicationBundleIdentifierSupport.parentBundleIdentifier(
                 forHelperBundleIdentifier: bundleIdentifier
-            )
+            ),
+            bundleIdentifier
         ].compactMap { $0 }
 
         for candidateBundleIdentifier in candidateBundleIdentifiers {
@@ -588,7 +595,10 @@ private struct NSFrontmostApplicationQuery: FrontmostApplicationQuerying {
         guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
         return FrontmostApplicationInfo(
             processIdentifier: app.processIdentifier,
-            bundleIdentifier: app.bundleIdentifier
+            bundleIdentifier: app.bundleIdentifier,
+            enclosingBundleIdentifier: ApplicationBundleIdentifierSupport.enclosingParentBundleIdentifier(
+                for: app
+            )
         )
     }
 }
@@ -668,6 +678,9 @@ final class WorkspaceActivationWaiter: TargetActivationWaiting {
             return false
         }
         return activatedBundleIdentifier == bundleIdentifier
+            || ApplicationBundleIdentifierSupport.enclosingParentBundleIdentifier(
+                for: application
+            ) == bundleIdentifier
             || ApplicationBundleIdentifierSupport.parentBundleIdentifier(
                 forHelperBundleIdentifier: activatedBundleIdentifier
             ) == bundleIdentifier

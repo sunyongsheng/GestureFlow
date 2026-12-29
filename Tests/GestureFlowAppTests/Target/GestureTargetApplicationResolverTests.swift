@@ -523,6 +523,84 @@ final class GestureTargetApplicationResolverTests: XCTestCase {
         XCTAssertEqual(resolved.processIdentifier, 500)
     }
 
+    func testUnderMouseKeepsHostWindowTargetWhenAccessibilityHitsNestedHelperProcess() {
+        let windowList = SpyWindowListQuery()
+        windowList.windows = [
+            WindowListEntry(
+                windowNumber: 78884,
+                bounds: CGRect(x: 433, y: 69, width: 1109, height: 890),
+                layer: 0,
+                alpha: 1,
+                ownerPID: 13310,
+                ownerName: "WeChat",
+                isOnScreen: true
+            ),
+            WindowListEntry(
+                windowNumber: 426,
+                bounds: CGRect(x: 504, y: 163, width: 987, height: 667),
+                layer: 0,
+                alpha: 1,
+                ownerPID: 13310,
+                ownerName: "WeChat",
+                isOnScreen: true
+            )
+        ]
+        let runningApplications = SpyRunningApplicationQuery()
+        runningApplications.bundleIdentifiersByPID[13310] = "com.tencent.xinWeChat"
+        runningApplications.bundleIdentifiersByPID[15943] = "com.tencent.flue.WeChatAppEx"
+        runningApplications.activationPoliciesByPID[13310] = .regular
+        runningApplications.activationPoliciesByPID[15943] = .accessory
+        runningApplications.enclosingParentBundleIdentifiersByPID[15943] = "com.tencent.xinWeChat"
+        runningApplications.regularBundleIdentifiers = ["com.tencent.xinWeChat"]
+
+        let windowNumberQuery = SpyWindowNumberQuery()
+        windowNumberQuery.windowNumbersAtPoint = [78884, 426]
+        let accessibilityQuery = SpyAccessibilityApplicationQuery()
+        accessibilityQuery.targetsByPoint[CGPoint(x: 987, y: 566)] = ResolvedGestureTarget(
+            bundleIdentifier: "com.tencent.flue.WeChatAppEx",
+            processIdentifier: 15943
+        )
+        let resolver = makeResolver(
+            workspace: SpyWorkspaceForegroundQuery(),
+            windowList: windowList,
+            windowNumberQuery: windowNumberQuery,
+            runningApplications: runningApplications,
+            accessibilityQuery: accessibilityQuery,
+            screenFrames: [CGRect(x: 0, y: 0, width: 1920, height: 1080)]
+        )
+
+        let resolved = resolver.resolve(policy: .underMouse, at: GesturePoint(x: 987, y: 566))
+
+        XCTAssertEqual(resolved.bundleIdentifier, "com.tencent.xinWeChat")
+        XCTAssertEqual(resolved.processIdentifier, 13310)
+    }
+
+    func testUnderMouseRegularizesNestedHelperBundleWhenAccessibilityIsOnlyTarget() {
+        let runningApplications = SpyRunningApplicationQuery()
+        runningApplications.bundleIdentifiersByPID[15943] = "com.tencent.flue.WeChatAppEx"
+        runningApplications.activationPoliciesByPID[15943] = .accessory
+        runningApplications.enclosingParentBundleIdentifiersByPID[15943] = "com.tencent.xinWeChat"
+        runningApplications.regularBundleIdentifiers = ["com.tencent.xinWeChat"]
+
+        let accessibilityQuery = SpyAccessibilityApplicationQuery()
+        accessibilityQuery.targetsByPoint[CGPoint(x: 987, y: 566)] = ResolvedGestureTarget(
+            bundleIdentifier: "com.tencent.flue.WeChatAppEx",
+            processIdentifier: 15943
+        )
+        let resolver = makeResolver(
+            workspace: SpyWorkspaceForegroundQuery(),
+            windowList: SpyWindowListQuery(),
+            runningApplications: runningApplications,
+            accessibilityQuery: accessibilityQuery,
+            screenFrames: [CGRect(x: 0, y: 0, width: 1920, height: 1080)]
+        )
+
+        let resolved = resolver.resolve(policy: .underMouse, at: GesturePoint(x: 987, y: 566))
+
+        XCTAssertEqual(resolved.bundleIdentifier, "com.tencent.xinWeChat")
+        XCTAssertEqual(resolved.processIdentifier, 15943)
+    }
+
     func testUnderMouseReturnsInvalidWhenNoWindow() {
         let resolver = makeResolver(
             workspace: SpyWorkspaceForegroundQuery(),
@@ -600,6 +678,7 @@ private final class SpyAccessibilityApplicationQuery: AccessibilityApplicationQu
 private final class SpyRunningApplicationQuery: RunningApplicationQuerying {
     var bundleIdentifiersByPID: [Int32: String] = [:]
     var activationPoliciesByPID: [Int32: NSApplication.ActivationPolicy] = [:]
+    var enclosingParentBundleIdentifiersByPID: [Int32: String] = [:]
     var regularBundleIdentifiers: Set<String> = []
 
     func bundleIdentifier(forProcessIdentifier processIdentifier: Int32) -> String? {
@@ -608,6 +687,10 @@ private final class SpyRunningApplicationQuery: RunningApplicationQuerying {
 
     func activationPolicy(forProcessIdentifier processIdentifier: Int32) -> NSApplication.ActivationPolicy? {
         activationPoliciesByPID[processIdentifier]
+    }
+
+    func enclosingParentBundleIdentifier(forProcessIdentifier processIdentifier: Int32) -> String? {
+        enclosingParentBundleIdentifiersByPID[processIdentifier]
     }
 
     func hasRegularRunningApplication(withBundleIdentifier bundleIdentifier: String) -> Bool {
