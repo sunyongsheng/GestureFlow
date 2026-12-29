@@ -30,31 +30,67 @@ final class ApplicationBundleIdentifierSupportTests: XCTestCase {
 
     func testEnclosingApplicationURLResolvesOuterAppBundleForNestedSubApplication() {
         let nestedURL = URL(
-            fileURLWithPath: "/Applications/WeChat.app/Contents/MacOS/WeChatAppEx.app"
+            fileURLWithPath: "/Applications/WeChat.app/Contents/MacOS/WeChatAppEx.app",
+            isDirectory: true
         )
 
         XCTAssertEqual(
             ApplicationBundleIdentifierSupport.enclosingApplicationURL(for: nestedURL),
-            URL(fileURLWithPath: "/Applications/WeChat.app")
+            URL(fileURLWithPath: "/Applications/WeChat.app", isDirectory: true)
         )
     }
 
     func testEnclosingApplicationURLResolvesOutermostAppBundleForDeeplyNestedHelper() {
         let deeplyNestedURL = URL(
-            fileURLWithPath: "/Applications/WeChat.app/Contents/MacOS/WeChatAppEx.app/Contents/Frameworks/WeChatAppEx Framework.framework/Versions/C/Helpers/WeApp.app"
+            fileURLWithPath: "/Applications/WeChat.app/Contents/MacOS/WeChatAppEx.app/Contents/Frameworks/WeChatAppEx Framework.framework/Versions/C/Helpers/WeApp.app",
+            isDirectory: true
         )
 
         XCTAssertEqual(
             ApplicationBundleIdentifierSupport.enclosingApplicationURL(for: deeplyNestedURL),
-            URL(fileURLWithPath: "/Applications/WeChat.app")
+            URL(fileURLWithPath: "/Applications/WeChat.app", isDirectory: true)
         )
     }
 
+    func testEnclosingApplicationURLResolvesDirectoryURLForNonExistentAppPaths() {
+        let expectedOuterAppURL = URL(
+            fileURLWithPath: "/Applications/NonExistentOuter.app",
+            isDirectory: true
+        )
+        let nestedAppWithoutDirectoryHint = URL(
+            fileURLWithPath: "/Applications/NonExistentOuter.app/Contents/MacOS/NestedHelper.app",
+            isDirectory: false
+        )
+        let nestedExecutableURL = URL(
+            fileURLWithPath: "/Applications/NonExistentOuter.app/Contents/MacOS/NestedHelper.app/Contents/MacOS/NestedHelper",
+            isDirectory: false
+        )
+
+        let resolvedFromNestedApp = ApplicationBundleIdentifierSupport.enclosingApplicationURL(
+            for: nestedAppWithoutDirectoryHint
+        )
+        let resolvedFromExecutable = ApplicationBundleIdentifierSupport.enclosingApplicationURL(
+            for: nestedExecutableURL
+        )
+
+        XCTAssertEqual(resolvedFromNestedApp, expectedOuterAppURL)
+        XCTAssertEqual(resolvedFromNestedApp?.hasDirectoryPath, true)
+        XCTAssertEqual(resolvedFromExecutable, expectedOuterAppURL)
+        XCTAssertEqual(resolvedFromExecutable?.hasDirectoryPath, true)
+    }
+
     func testEnclosingApplicationURLReturnsNilForTopLevelAppBundle() {
-        let topLevelURL = URL(fileURLWithPath: "/Applications/WeChat.app")
+        let topLevelURL = URL(fileURLWithPath: "/Applications/WeChat.app", isDirectory: true)
+        let nonExistentTopLevelURL = URL(
+            fileURLWithPath: "/Applications/NonExistentOuter.app",
+            isDirectory: false
+        )
 
         XCTAssertNil(
             ApplicationBundleIdentifierSupport.enclosingApplicationURL(for: topLevelURL)
+        )
+        XCTAssertNil(
+            ApplicationBundleIdentifierSupport.enclosingApplicationURL(for: nonExistentTopLevelURL)
         )
     }
 }
