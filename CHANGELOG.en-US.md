@@ -2,6 +2,12 @@
 
 All notable changes to GestureFlow are documented in this file.
 
+## [0.6.1] - 2026-12-29
+
+- Replaced the automatic update toggle in About settings with a check frequency picker (Off, Check Daily, Check Weekly, or Check Monthly).
+- Improved automatic update scheduling so check intervals stay accurate across macOS sleep and wake, and prevented duplicate update checks and prompts.
+- Fixed gestures on apps with embedded helper sub-apps potentially routing focus or shortcuts to a background helper instead of the host app window.
+
 ## [0.6.0] - 2026-12-24
 
 - Redesigned the menu bar icon around the gesture trail.
