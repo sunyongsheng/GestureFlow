@@ -114,16 +114,20 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
         self.permissionService = permissionService
         self.launchAtLoginService = launchAtLoginService
         self.initialLoadResult = resolvedAppConfigurationStore.loadRecovering()
-        let updatePreferencesStore = UpdatePreferencesStore()
-        let updateScheduler = UpdateScheduler(intervalHours: initialLoadResult.configuration.update.checkIntervalHours)
-        let currentAppVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-        self.appUpdateService = appUpdateService ?? AppUpdateService(
-            releaseClient: GitHubReleaseClient(currentAppVersion: currentAppVersion),
-            updateController: AppUpdateController(),
-            preferencesStore: updatePreferencesStore,
-            scheduler: updateScheduler,
-            currentAppVersion: currentAppVersion
-        )
+        if let appUpdateService {
+            self.appUpdateService = appUpdateService
+        } else {
+            let updatePreferencesStore = UpdatePreferencesStore()
+            let updateScheduler = UpdateScheduler(frequency: updatePreferencesStore.automaticUpdateFrequency)
+            let currentAppVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+            self.appUpdateService = AppUpdateService(
+                releaseClient: GitHubReleaseClient(currentAppVersion: currentAppVersion),
+                updateController: AppUpdateController(),
+                preferencesStore: updatePreferencesStore,
+                scheduler: updateScheduler,
+                currentAppVersion: currentAppVersion
+            )
+        }
         self.notificationCenter = notificationCenter
         self.activationNotificationName = activationNotificationName
         self.terminationNotificationName = terminationNotificationName
@@ -171,6 +175,7 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
 
     deinit {
         cancelTimedPause()
+        appUpdateService.stopAutomaticUpdates()
         if let activationObserver {
             notificationCenter.removeObserver(activationObserver)
         }
@@ -194,15 +199,7 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
     }
 
     private func startAutomaticUpdatesIfNeeded() {
-        appUpdateService.startAutomaticUpdatesIfNeeded { [weak self] in
-            Task { await self?.appUpdateService.checkForUpdatesInBackground() }
-        }
-    }
-
-    private func makeUpdateSchedulerCallback() -> () -> Void {
-        { [weak self] in
-            Task { await self?.appUpdateService.checkForUpdatesInBackground() }
-        }
+        appUpdateService.startAutomaticUpdatesIfNeeded()
     }
 
     func startGestureFlow() {
@@ -330,7 +327,7 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
             isRunning: gestureEngine.isRunning,
             isAccessibilityTrusted: permissionService.isAccessibilityTrusted,
             isLaunchAtLoginEnabled: launchAtLoginService.isEnabled,
-            isAutomaticUpdateEnabled: appUpdateService.isAutomaticUpdateEnabled,
+            automaticUpdateFrequency: appUpdateService.automaticUpdateFrequency,
             canCheckForUpdates: appUpdateService.canCheckForUpdates,
             localizationManager: localizationManager,
             saveConfiguration: { [weak self] newConfiguration in
@@ -363,10 +360,8 @@ final class GestureFlowApplication: GestureFlowApplicationCoordinating {
             launchAtLoginStatus: { [weak self] in
                 self?.launchAtLoginService.isEnabled ?? false
             },
-            setAutomaticUpdateEnabled: { [weak self] isEnabled in
-                self?.appUpdateService.setAutomaticUpdateEnabled(isEnabled) {
-                    self?.makeUpdateSchedulerCallback()()
-                }
+            setAutomaticUpdateFrequency: { [weak self] frequency in
+                self?.appUpdateService.setAutomaticUpdateFrequency(frequency)
             },
             checkForUpdates: { [weak self] in
                 guard let self else { return }

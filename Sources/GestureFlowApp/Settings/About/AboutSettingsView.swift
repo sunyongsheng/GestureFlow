@@ -1,3 +1,4 @@
+import GestureFlowCore
 import SwiftUI
 
 struct AboutSettingsView: View {
@@ -45,9 +46,16 @@ struct AboutSettingsView: View {
                         description: nil,
                         statusText: nil
                     ) {
-                        Toggle("", isOn: automaticUpdateBinding)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
+                        Picker("", selection: automaticUpdateFrequencyBinding) {
+                            ForEach(AutomaticUpdateFrequency.allCases, id: \.self) { frequency in
+                                Text(l10n.localizedDisplayName(for: frequency)).tag(frequency)
+                            }
+                        }
+                        .focusEffectDisabled()
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .frame(maxWidth: 240, alignment: .trailing)
+                        .accessibilityLabel(l10n.string(.aboutAutomaticUpdateTitle))
                     }
                     .frame(height: 24)
 
@@ -77,10 +85,10 @@ struct AboutSettingsView: View {
         version ?? l10n.string(.aboutDevelopmentEnvironment)
     }
 
-    private var automaticUpdateBinding: Binding<Bool> {
+    private var automaticUpdateFrequencyBinding: Binding<AutomaticUpdateFrequency> {
         Binding(
-            get: { viewModel.isAutomaticUpdateEnabled },
-            set: { viewModel.setAutomaticUpdateEnabled($0) }
+            get: { viewModel.automaticUpdateFrequency },
+            set: { viewModel.setAutomaticUpdateFrequency($0) }
         )
     }
 }

@@ -1,7 +1,9 @@
 import Foundation
+import GestureFlowCore
 
 final class UpdatePreferencesStore: @unchecked Sendable {
-    static let automaticUpdateEnabledKey = "automaticUpdateEnabled"
+    static let automaticUpdateFrequencyKey = "automaticUpdateFrequency"
+    static let legacyAutomaticUpdateEnabledKey = "automaticUpdateEnabled"
     static let lastUpdateCheckDateKey = "lastUpdateCheckDate"
 
     private let defaults: UserDefaults
@@ -10,12 +12,24 @@ final class UpdatePreferencesStore: @unchecked Sendable {
         self.defaults = defaults
     }
 
-    var isAutomaticUpdateEnabled: Bool {
+    var automaticUpdateFrequency: AutomaticUpdateFrequency {
         get {
-            defaults.object(forKey: Self.automaticUpdateEnabledKey) as? Bool ?? false
+            if let rawValue = defaults.string(forKey: Self.automaticUpdateFrequencyKey),
+               let frequency = AutomaticUpdateFrequency(rawValue: rawValue) {
+                return frequency
+            }
+
+            let resolved: AutomaticUpdateFrequency
+            if let legacyEnabled = defaults.object(forKey: Self.legacyAutomaticUpdateEnabledKey) as? Bool {
+                resolved = legacyEnabled ? .weekly : .off
+            } else {
+                resolved = .defaultValue
+            }
+            defaults.set(resolved.rawValue, forKey: Self.automaticUpdateFrequencyKey)
+            return resolved
         }
         set {
-            defaults.set(newValue, forKey: Self.automaticUpdateEnabledKey)
+            defaults.set(newValue.rawValue, forKey: Self.automaticUpdateFrequencyKey)
         }
     }
 

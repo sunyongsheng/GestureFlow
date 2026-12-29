@@ -91,6 +91,21 @@ final class AppConfigurationStoreTests: XCTestCase {
         XCTAssertEqual(configuration.ignoredApplicationBundleIdentifiers, [])
     }
 
+    func testLegacyUpdateCheckIntervalHoursRemainsDecodable() throws {
+        let fileURL = try makeTemporaryConfigURL()
+        let legacyConfiguration = """
+        isEnabled: false
+        update:
+          checkIntervalHours: 24
+        """
+        try legacyConfiguration.write(to: fileURL, atomically: true, encoding: .utf8)
+        let store = AppConfigurationStore(fileURL: fileURL)
+
+        let configuration = try store.load()
+
+        XCTAssertEqual(configuration.update.checkIntervalHours, 24)
+    }
+
     private func makeTemporaryConfigURL() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

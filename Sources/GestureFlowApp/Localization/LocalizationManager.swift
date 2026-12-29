@@ -82,6 +82,19 @@ final class LocalizationManager: ObservableObject {
         }
     }
 
+    func localizedDisplayName(for frequency: AutomaticUpdateFrequency) -> String {
+        switch frequency {
+        case .off:
+            return string(.aboutAutomaticUpdateFrequencyOff)
+        case .daily:
+            return string(.aboutAutomaticUpdateFrequencyDaily)
+        case .weekly:
+            return string(.aboutAutomaticUpdateFrequencyWeekly)
+        case .monthly:
+            return string(.aboutAutomaticUpdateFrequencyMonthly)
+        }
+    }
+
     func localizedDisplayName(for direction: GestureDirection) -> String {
         switch direction {
         case .up:

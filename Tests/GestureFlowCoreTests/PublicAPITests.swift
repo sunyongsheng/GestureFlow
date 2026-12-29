@@ -36,4 +36,13 @@ final class PublicAPITests: XCTestCase {
         XCTAssertEqual(app.bundleIdentifier, "com.apple.finder")
         XCTAssertEqual(url.url.absoluteString, "https://example.com")
     }
+
+    func testAutomaticUpdateFrequencyIntervalsAndDefaults() {
+        XCTAssertEqual(AutomaticUpdateFrequency.defaultValue, .weekly)
+        XCTAssertEqual(AutomaticUpdateFrequency.allCases, [.off, .daily, .weekly, .monthly])
+        XCTAssertNil(AutomaticUpdateFrequency.off.interval)
+        XCTAssertEqual(AutomaticUpdateFrequency.daily.interval, 86_400)
+        XCTAssertEqual(AutomaticUpdateFrequency.weekly.interval, 604_800)
+        XCTAssertEqual(AutomaticUpdateFrequency.monthly.interval, 2_592_000)
+    }
 }

@@ -135,7 +135,10 @@ enum L10nKey: String, CaseIterable {
     case aboutVersionLabel
     case aboutDevelopmentEnvironment
     case aboutAutomaticUpdateTitle
-    case aboutAutomaticUpdateDescription
+    case aboutAutomaticUpdateFrequencyOff
+    case aboutAutomaticUpdateFrequencyDaily
+    case aboutAutomaticUpdateFrequencyWeekly
+    case aboutAutomaticUpdateFrequencyMonthly
     case aboutCheckForUpdatesButton
     case aboutUpdateUnavailableInDevelopment
     case aboutUpdateAvailableInDevelopmentTitle

@@ -15,7 +15,7 @@ final class SettingsViewModel: ObservableObject {
     @Published private(set) var isAccessibilityTrusted: Bool
     @Published private(set) var isLaunchAtLoginEnabled: Bool
     @Published private(set) var launchAtLoginErrorMessage: String?
-    @Published private(set) var isAutomaticUpdateEnabled: Bool
+    @Published private(set) var automaticUpdateFrequency: AutomaticUpdateFrequency
     @Published private(set) var canCheckForUpdates: Bool
     @Published var selectedApplicationScope: GestureApplicationScope = .global
     @Published var draftConfigurationDirectoryPath: String
@@ -41,7 +41,7 @@ final class SettingsViewModel: ObservableObject {
     private let quitApplicationAction: () -> Void
     private let setLaunchAtLoginEnabledAction: (Bool) throws -> Void
     private let launchAtLoginStatusProvider: () -> Bool
-    private let setAutomaticUpdateEnabledAction: (Bool) -> Void
+    private let setAutomaticUpdateFrequencyAction: (AutomaticUpdateFrequency) -> Void
     private let checkForUpdatesAction: () -> Void
     private let openApplicationPanel: (URL?) -> URL?
     private let installedShortcutNamesLoader: (@escaping ([String]) -> Void) -> Void
@@ -56,7 +56,7 @@ final class SettingsViewModel: ObservableObject {
         isRunning: Bool,
         isAccessibilityTrusted: Bool,
         isLaunchAtLoginEnabled: Bool = false,
-        isAutomaticUpdateEnabled: Bool = false,
+        automaticUpdateFrequency: AutomaticUpdateFrequency = .defaultValue,
         canCheckForUpdates: Bool = true,
         localizationManager: LocalizationManager = LocalizationManager(),
         saveConfiguration: @escaping (AppConfiguration) throws -> Void,
@@ -69,7 +69,7 @@ final class SettingsViewModel: ObservableObject {
         quitApplication: @escaping () -> Void,
         setLaunchAtLoginEnabled: @escaping (Bool) throws -> Void = { _ in },
         launchAtLoginStatus: @escaping () -> Bool = { false },
-        setAutomaticUpdateEnabled: @escaping (Bool) -> Void = { _ in },
+        setAutomaticUpdateFrequency: @escaping (AutomaticUpdateFrequency) -> Void = { _ in },
         checkForUpdates: @escaping () -> Void = {},
         openApplicationPanel: @escaping (URL?) -> URL? = SettingsViewModel.defaultOpenApplicationPanel,
         installedShortcutNamesLoader: @escaping (@escaping ([String]) -> Void) -> Void = SettingsViewModel.defaultLoadInstalledShortcutNames,
@@ -86,7 +86,7 @@ final class SettingsViewModel: ObservableObject {
         self.isRunning = isRunning
         self.isAccessibilityTrusted = isAccessibilityTrusted
         self.isLaunchAtLoginEnabled = isLaunchAtLoginEnabled
-        self.isAutomaticUpdateEnabled = isAutomaticUpdateEnabled
+        self.automaticUpdateFrequency = automaticUpdateFrequency
         self.canCheckForUpdates = canCheckForUpdates
         self.saveConfiguration = saveConfiguration
         self.saveGestureConfiguration = saveGestureConfiguration
@@ -98,7 +98,7 @@ final class SettingsViewModel: ObservableObject {
         self.quitApplicationAction = quitApplication
         self.setLaunchAtLoginEnabledAction = setLaunchAtLoginEnabled
         self.launchAtLoginStatusProvider = launchAtLoginStatus
-        self.setAutomaticUpdateEnabledAction = setAutomaticUpdateEnabled
+        self.setAutomaticUpdateFrequencyAction = setAutomaticUpdateFrequency
         self.checkForUpdatesAction = checkForUpdates
         self.openApplicationPanel = openApplicationPanel
         self.installedShortcutNamesLoader = installedShortcutNamesLoader
@@ -388,9 +388,10 @@ final class SettingsViewModel: ObservableObject {
         isLaunchAtLoginEnabled = launchAtLoginStatusProvider()
     }
 
-    func setAutomaticUpdateEnabled(_ isEnabled: Bool) {
-        setAutomaticUpdateEnabledAction(isEnabled)
-        isAutomaticUpdateEnabled = isEnabled
+    func setAutomaticUpdateFrequency(_ frequency: AutomaticUpdateFrequency) {
+        guard automaticUpdateFrequency != frequency else { return }
+        setAutomaticUpdateFrequencyAction(frequency)
+        automaticUpdateFrequency = frequency
     }
 
     func checkForUpdates() {

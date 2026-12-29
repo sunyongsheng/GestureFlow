@@ -930,6 +930,60 @@ final class GestureFlowApplicationTests: XCTestCase {
         XCTAssertTrue(shownViewModels[0] === shownViewModels[1])
     }
 
+    func testSettingsViewModelReflectsAndPersistsAutomaticUpdateFrequency() throws {
+        let fileURL = try makeTemporaryConfigURL()
+        let store = AppConfigurationStore(fileURL: fileURL)
+        try store.save(AppConfiguration(isEnabled: false, update: UpdateConfiguration(checkIntervalHours: 24)))
+        let permissionService = PermissionService(
+            trustCheck: { true },
+            permissionPrompt: {}
+        )
+        let eventTap = ApplicationSpyMouseEventTapController()
+        let gestureEngine = GestureEngine(
+            appConfigurationProvider: { AppConfiguration() },
+            gestureConfigurationProvider: { GestureConfiguration.defaultTemplate },
+            permissionService: permissionService,
+            eventTap: eventTap
+        )
+        let suiteName = "test.app.update.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        addTeardownBlock {
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let preferences = UpdatePreferencesStore(defaults: defaults)
+        preferences.automaticUpdateFrequency = .monthly
+        preferences.lastUpdateCheckDate = Date()
+        let scheduler = UpdateScheduler(
+            frequency: preferences.automaticUpdateFrequency,
+            heartbeatInterval: 3600,
+            wakeNotificationCenter: NotificationCenter()
+        )
+        let updateService = AppUpdateService(
+            releaseClient: StubGitHubReleaseClient(),
+            updateController: StubAppUpdateController(),
+            preferencesStore: preferences,
+            scheduler: scheduler,
+            currentAppVersion: "0.6.0"
+        )
+        var capturedViewModel: SettingsViewModel?
+        let application = GestureFlowApplication(
+            appConfigurationStore: store,
+            permissionService: permissionService,
+            appUpdateService: updateService,
+            injectedGestureEngine: gestureEngine,
+            showSettings: { capturedViewModel = $0; _ = $1 }
+        )
+
+        application.launch()
+
+        XCTAssertEqual(capturedViewModel?.automaticUpdateFrequency, .monthly)
+        XCTAssertEqual(scheduler.frequency, .monthly)
+
+        capturedViewModel?.setAutomaticUpdateFrequency(.daily)
+        XCTAssertEqual(preferences.automaticUpdateFrequency, .daily)
+        XCTAssertEqual(scheduler.frequency, .daily)
+    }
+
     private func makeDisabledAppUpdateService() -> AppUpdateService {
         let suiteName = "GestureFlowApplicationTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -937,12 +991,16 @@ final class GestureFlowApplicationTests: XCTestCase {
             defaults.removePersistentDomain(forName: suiteName)
         }
         let preferencesStore = UpdatePreferencesStore(defaults: defaults)
-        preferencesStore.isAutomaticUpdateEnabled = false
+        preferencesStore.automaticUpdateFrequency = .off
         return AppUpdateService(
             releaseClient: StubGitHubReleaseClient(),
             updateController: StubAppUpdateController(),
             preferencesStore: preferencesStore,
-            scheduler: UpdateScheduler(),
+            scheduler: UpdateScheduler(
+                frequency: .off,
+                heartbeatInterval: 3600,
+                wakeNotificationCenter: NotificationCenter()
+            ),
             currentAppVersion: "0.0.0"
         )
     }

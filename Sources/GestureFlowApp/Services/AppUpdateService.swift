@@ -10,13 +10,15 @@ final class AppUpdateService {
     private let preferencesStore: UpdatePreferencesStore
     private let scheduler: UpdateScheduler
     private let currentVersion: SemanticVersion
+    private let now: () -> Date
 
     init(
         releaseClient: GitHubReleaseFetching,
         updateController: AppUpdateControlling,
         preferencesStore: UpdatePreferencesStore,
         scheduler: UpdateScheduler,
-        currentAppVersion: String
+        currentAppVersion: String,
+        now: @escaping () -> Date = Date.init
     ) {
         self.releaseClient = releaseClient
         self.updateController = updateController
@@ -24,38 +26,76 @@ final class AppUpdateService {
         self.scheduler = scheduler
         self.currentVersion = (try? SemanticVersion(parsing: currentAppVersion))
             ?? SemanticVersion(major: 0, minor: 0, patch: 0)
+        self.now = now
+        scheduler.updateFrequency(preferencesStore.automaticUpdateFrequency)
     }
 
     var canCheckForUpdates: Bool {
         updateController.canCheckForUpdates
     }
 
-    var isAutomaticUpdateEnabled: Bool {
-        preferencesStore.isAutomaticUpdateEnabled
+    var automaticUpdateFrequency: AutomaticUpdateFrequency {
+        preferencesStore.automaticUpdateFrequency
     }
 
-    func setAutomaticUpdateEnabled(_ isEnabled: Bool, onFire: @escaping () -> Void) {
-        preferencesStore.isAutomaticUpdateEnabled = isEnabled
-        if isEnabled {
-            scheduler.startRepeating(onFire: onFire)
-            Task { await performAutomaticUpdateCheck() }
-        } else {
+    @discardableResult
+    func setAutomaticUpdateFrequency(
+        _ frequency: AutomaticUpdateFrequency,
+        onTick: (() -> Void)? = nil
+    ) -> Task<Void, Never>? {
+        let previousFrequency = preferencesStore.automaticUpdateFrequency
+        preferencesStore.automaticUpdateFrequency = frequency
+
+        guard frequency != .off else {
+            scheduler.updateFrequency(.off)
             scheduler.stop()
+            return nil
         }
+
+        scheduler.start(frequency: frequency, onTick: onTick ?? makeDefaultTickHandler())
+
+        if previousFrequency == .off {
+            return Task { await performAutomaticUpdateCheck() }
+        }
+
+        guard scheduler.shouldPerformCheck(
+            lastCheckDate: preferencesStore.lastUpdateCheckDate,
+            frequency: frequency
+        ) else {
+            return nil
+        }
+
+        return Task { await performAutomaticUpdateCheck() }
     }
 
-    func startAutomaticUpdatesIfNeeded(onFire: @escaping () -> Void) {
-        guard preferencesStore.isAutomaticUpdateEnabled else { return }
-        scheduler.startRepeating(onFire: onFire)
-        Task { await performAutomaticUpdateCheck() }
+    @discardableResult
+    func startAutomaticUpdatesIfNeeded(onTick: (() -> Void)? = nil) -> Task<Void, Never>? {
+        let frequency = preferencesStore.automaticUpdateFrequency
+        guard frequency != .off else {
+            scheduler.updateFrequency(.off)
+            scheduler.stop()
+            return nil
+        }
+
+        scheduler.start(frequency: frequency, onTick: onTick ?? makeDefaultTickHandler())
+
+        guard scheduler.shouldPerformCheck(
+            lastCheckDate: preferencesStore.lastUpdateCheckDate,
+            frequency: frequency
+        ) else {
+            return nil
+        }
+
+        return Task { await performAutomaticUpdateCheck() }
     }
 
     func stopAutomaticUpdates() {
         scheduler.stop()
     }
 
-    /// Manual check: delegates directly to Sparkle's UI.
+    /// Manual check: delegates directly to Sparkle's UI and refreshes the last check timestamp.
     func checkForUpdates() async {
+        preferencesStore.lastUpdateCheckDate = now()
         await MainActor.run {
             updateController.checkForUpdates(appcastURL: GitHubReleaseClient.latestAppcastURL)
         }
@@ -63,17 +103,27 @@ final class AppUpdateService {
 
     /// Scheduled background check: silently fetches from GitHub, then delegates to Sparkle only if a newer version exists.
     func checkForUpdatesInBackground() async {
-        guard preferencesStore.isAutomaticUpdateEnabled else { return }
-        guard scheduler.shouldPerformCheck(lastCheckDate: preferencesStore.lastUpdateCheckDate) else {
+        let frequency = preferencesStore.automaticUpdateFrequency
+        guard frequency != .off else { return }
+        guard scheduler.shouldPerformCheck(
+            lastCheckDate: preferencesStore.lastUpdateCheckDate,
+            frequency: frequency
+        ) else {
             return
         }
         await performAutomaticUpdateCheck()
     }
 
+    private func makeDefaultTickHandler() -> () -> Void {
+        { [weak self] in
+            Task { await self?.checkForUpdatesInBackground() }
+        }
+    }
+
     private func performAutomaticUpdateCheck() async {
         do {
             let release = try await releaseClient.fetchLatestRelease()
-            preferencesStore.lastUpdateCheckDate = Date()
+            preferencesStore.lastUpdateCheckDate = now()
 
             guard release.version > currentVersion else { return }
 

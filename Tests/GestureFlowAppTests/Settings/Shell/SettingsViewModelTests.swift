@@ -559,17 +559,23 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.isLaunchAtLoginEnabled)
     }
 
-    func testSetAutomaticUpdateEnabledInvokesInjectedAction() {
-        var saved = false
+    func testSetAutomaticUpdateFrequencyInvokesInjectedAction() {
+        var saved: [AutomaticUpdateFrequency] = []
         let viewModel = makeViewModel(
-            isAutomaticUpdateEnabled: false,
-            setAutomaticUpdateEnabled: { saved = $0 }
+            automaticUpdateFrequency: .weekly,
+            setAutomaticUpdateFrequency: { saved.append($0) }
         )
 
-        viewModel.setAutomaticUpdateEnabled(true)
+        viewModel.setAutomaticUpdateFrequency(.daily)
+        XCTAssertEqual(saved, [.daily])
+        XCTAssertEqual(viewModel.automaticUpdateFrequency, .daily)
 
-        XCTAssertTrue(saved)
-        XCTAssertTrue(viewModel.isAutomaticUpdateEnabled)
+        viewModel.setAutomaticUpdateFrequency(.daily)
+        XCTAssertEqual(saved, [.daily])
+
+        viewModel.setAutomaticUpdateFrequency(.off)
+        XCTAssertEqual(saved, [.daily, .off])
+        XCTAssertEqual(viewModel.automaticUpdateFrequency, .off)
     }
 
     func testCheckForUpdatesInvokesInjectedAction() {
@@ -591,7 +597,7 @@ final class SettingsViewModelTests: XCTestCase {
         isRunning: Bool = false,
         isAccessibilityTrusted: Bool = true,
         isLaunchAtLoginEnabled: Bool = false,
-        isAutomaticUpdateEnabled: Bool = false,
+        automaticUpdateFrequency: AutomaticUpdateFrequency = .defaultValue,
         canCheckForUpdates: Bool = true,
         localizationManager: LocalizationManager = LocalizationManager(language: .zhHans),
         saveConfiguration: @escaping (AppConfiguration) throws -> Void = { _ in },
@@ -601,7 +607,7 @@ final class SettingsViewModelTests: XCTestCase {
         quitApplication: @escaping () -> Void = {},
         setLaunchAtLoginEnabled: @escaping (Bool) throws -> Void = { _ in },
         launchAtLoginStatus: @escaping () -> Bool = { false },
-        setAutomaticUpdateEnabled: @escaping (Bool) -> Void = { _ in },
+        setAutomaticUpdateFrequency: @escaping (AutomaticUpdateFrequency) -> Void = { _ in },
         checkForUpdates: @escaping () -> Void = {},
         openApplicationPanel: @escaping (URL?) -> URL? = { _ in nil }
     ) -> SettingsViewModel {
@@ -611,7 +617,7 @@ final class SettingsViewModelTests: XCTestCase {
             isRunning: isRunning,
             isAccessibilityTrusted: isAccessibilityTrusted,
             isLaunchAtLoginEnabled: isLaunchAtLoginEnabled,
-            isAutomaticUpdateEnabled: isAutomaticUpdateEnabled,
+            automaticUpdateFrequency: automaticUpdateFrequency,
             canCheckForUpdates: canCheckForUpdates,
             localizationManager: localizationManager,
             saveConfiguration: saveConfiguration,
@@ -622,7 +628,7 @@ final class SettingsViewModelTests: XCTestCase {
             quitApplication: quitApplication,
             setLaunchAtLoginEnabled: setLaunchAtLoginEnabled,
             launchAtLoginStatus: launchAtLoginStatus,
-            setAutomaticUpdateEnabled: setAutomaticUpdateEnabled,
+            setAutomaticUpdateFrequency: setAutomaticUpdateFrequency,
             checkForUpdates: checkForUpdates,
             openApplicationPanel: openApplicationPanel,
             pauseGestureRecognition: {},

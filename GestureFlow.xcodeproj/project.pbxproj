@@ -92,6 +92,7 @@
 		BB0000000000000000000013 /* GestureSignaturePathGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000013 /* GestureSignaturePathGeometry.swift */; };
 		BB0000000000000000000014 /* GestureTargetResolving.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000014 /* GestureTargetResolving.swift */; };
 		BB0000000000000000000015 /* SemanticVersion.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000015 /* SemanticVersion.swift */; };
+		BB0000000000000000000016 /* AutomaticUpdateFrequency.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000016 /* AutomaticUpdateFrequency.swift */; };
 		BB35E0B46B2047FB8C5F760B /* FeedbackConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF0B4684093A4EC69C4B5BF3 /* FeedbackConfigurationTests.swift */; };
 		BC0000000000000000000001 /* AboutSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000001 /* AboutSettingsView.swift */; };
 		BC0000000000000000000002 /* AdvancedSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000002 /* AdvancedSettingsView.swift */; };
@@ -321,6 +322,7 @@
 		AA0000000000000000000013 /* GestureSignaturePathGeometry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GestureSignaturePathGeometry.swift; sourceTree = "<group>"; };
 		AA0000000000000000000014 /* GestureTargetResolving.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GestureTargetResolving.swift; sourceTree = "<group>"; };
 		AA0000000000000000000015 /* SemanticVersion.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SemanticVersion.swift; sourceTree = "<group>"; };
+		AA0000000000000000000016 /* AutomaticUpdateFrequency.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutomaticUpdateFrequency.swift; sourceTree = "<group>"; };
 		AA855F54F132B7FE60EA8D0B /* StatusBarControllerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StatusBarControllerTests.swift; sourceTree = "<group>"; };
 		AC0000000000000000000001 /* AboutSettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AboutSettingsView.swift; sourceTree = "<group>"; };
 		AC0000000000000000000002 /* AdvancedSettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AdvancedSettingsView.swift; sourceTree = "<group>"; };
@@ -484,6 +486,7 @@
 			children = (
 				CE04815AFE4C4CA2B5DB75BF /* AppConfiguration.swift */,
 				AA0000000000000000000001 /* AppLanguage.swift */,
+				AA0000000000000000000016 /* AutomaticUpdateFrequency.swift */,
 				E42306C61FBDBE6D19119D7F /* GestureDefinition.swift */,
 				AA0000000000000000000003 /* GestureConfiguration.swift */,
 				AA0000000000000000000002 /* GestureSource.swift */,
@@ -1203,6 +1206,7 @@
 				BB0000000000000000000004 /* GestureTargetApplication.swift in Sources */,
 				BB0000000000000000000014 /* GestureTargetResolving.swift in Sources */,
 				BB0000000000000000000015 /* SemanticVersion.swift in Sources */,
+				BB0000000000000000000016 /* AutomaticUpdateFrequency.swift in Sources */,
 				BB0000000000000000000010 /* SplitGestureConfigurationLoader.swift in Sources */,
 				76F0034C5AC53BD8FAD94392 /* ConflictDetector.swift in Sources */,
 				BB0000000000000000000006 /* YAMLConfigurationCoder.swift in Sources */,
