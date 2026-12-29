@@ -9,11 +9,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let makeApplicationController: ApplicationControllerFactory
     private let scheduleOnMain: (@escaping () -> Void) -> Void
     private let launchReasonDetector: LaunchReasonDetecting
+    private let shouldBootstrapOnLaunch: Bool
 
     let settingsCoordinator: SettingsWindowCoordinator
     let settingsOpener: SettingsWindowOpener
     let presentationController: AppPresentationController
     private(set) var applicationController: (any GestureFlowApplicationCoordinating)?
+
+    static var isRunningUnitTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+            || NSClassFromString("XCTestCase") != nil
+    }
 
     override init() {
         let dependencies = SettingsWindowDependencies.shared
@@ -22,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.presentationController = dependencies.presentationController
         self.scheduleOnMain = { DispatchQueue.main.async(execute: $0) }
         self.launchReasonDetector = LaunchReasonDetector()
+        self.shouldBootstrapOnLaunch = !Self.isRunningUnitTests
         self.makeApplicationController = Self.defaultApplicationControllerFactory(
             dependencies: dependencies,
             scheduleOnMain: self.scheduleOnMain
@@ -35,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         presentationController: AppPresentationController = SettingsWindowDependencies.shared.presentationController,
         scheduleOnMain: @escaping (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) },
         launchReasonDetector: LaunchReasonDetecting = LaunchReasonDetector(),
+        shouldBootstrapOnLaunch: Bool = true,
         makeApplicationController: ApplicationControllerFactory? = nil
     ) {
         self.settingsCoordinator = settingsCoordinator
@@ -42,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.presentationController = presentationController
         self.scheduleOnMain = scheduleOnMain
         self.launchReasonDetector = launchReasonDetector
+        self.shouldBootstrapOnLaunch = shouldBootstrapOnLaunch
         self.makeApplicationController = makeApplicationController ?? Self.defaultApplicationControllerFactory(
             coordinator: settingsCoordinator,
             opener: settingsOpener,
@@ -52,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard shouldBootstrapOnLaunch else { return }
         let controller = makeApplicationController(settingsCoordinator, settingsOpener)
         applicationController = controller
         controller.launch(

@@ -1028,13 +1028,11 @@ private func makeMouseEventTap(
                 partial.union(frame)
             }
     },
-    syntheticClickPoster: ((GestureTrigger, GesturePoint) -> Void)? = nil,
-    mouseButtonResetter: ((GestureTrigger, GesturePoint) -> Void)? = nil,
+    syntheticClickPoster: @escaping (GestureTrigger, GesturePoint) -> Void = { _, _ in },
+    mouseButtonResetter: @escaping (GestureTrigger, GesturePoint) -> Void = { _, _ in },
     nowProvider: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-    holdTimeoutScheduler: @escaping (TimeInterval, @escaping () -> Void) -> DispatchWorkItem = { delay, action in
-        let workItem = DispatchWorkItem(block: action)
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
-        return workItem
+    holdTimeoutScheduler: @escaping (TimeInterval, @escaping () -> Void) -> DispatchWorkItem = { _, _ in
+        DispatchWorkItem(block: {})
     }
 ) -> MouseEventTap {
     let resolvedTriggerConfigurationProvider: () -> GestureTriggerConfiguration

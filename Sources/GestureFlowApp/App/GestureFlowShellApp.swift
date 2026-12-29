@@ -1,6 +1,25 @@
+import Foundation
 import SwiftUI
 
 @main
+enum GestureFlowEntryPoint {
+    static func main() {
+        if AppDelegate.isRunningUnitTests {
+            TestHostApp.main()
+        } else {
+            GestureFlowShellApp.main()
+        }
+    }
+}
+
+private struct TestHostApp: App {
+    var body: some Scene {
+        Settings {
+            EmptyView()
+        }
+    }
+}
+
 struct GestureFlowShellApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 

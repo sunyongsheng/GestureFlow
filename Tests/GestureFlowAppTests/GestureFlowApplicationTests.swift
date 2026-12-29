@@ -22,6 +22,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             notificationCenter: notificationCenter,
             showSettings: { _, _ in showSettingsCount += 1 }
@@ -51,6 +52,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             showSettings: { _, _ in showSettingsCount += 1 },
             closeAutoOpenedSettingsWindows: { closeAutoOpenedSettingsWindowsCount += 1 }
@@ -79,6 +81,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             showSettings: { _, _ in }
         )
@@ -108,6 +111,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             showSettings: { _, _ in },
             scheduleOnMain: { scheduledPrompt = $0 },
@@ -143,6 +147,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             showSettings: { _, _ in events.append("settings") },
             scheduleOnMain: { scheduledPrompt = $0 },
@@ -176,6 +181,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             notificationCenter: notificationCenter,
             activationNotificationName: .testApplicationDidBecomeActive,
@@ -216,6 +222,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             showSettings: { capturedSettingsViewModel = $0; _ = $1 }
         )
@@ -245,6 +252,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             showSettings: { capturedSettingsViewModel = $0; _ = $1 }
         )
@@ -275,6 +283,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             showSettings: { capturedSettingsViewModel = $0; _ = $1 }
         )
@@ -307,6 +316,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             terminateApplication: { _ in terminateCallCount += 1 },
             showSettings: { capturedSettingsViewModel = $0; _ = $1 }
@@ -345,6 +355,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             showSettings: { viewModel, _ in
                 coordinator.install(viewModel: viewModel)
@@ -376,6 +387,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine
         )
 
@@ -408,6 +420,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine
         )
 
@@ -439,6 +452,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine
         )
 
@@ -472,6 +486,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine
         )
 
@@ -503,6 +518,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             terminateApplication: { _ in
                 terminateCallCount += 1
@@ -539,6 +555,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             notificationCenter: notificationCenter,
             terminationNotificationName: .testApplicationWillTerminate,
@@ -573,6 +590,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             terminateApplication: { _ in },
             showSettings: { capturedSettingsViewModel = $0; _ = $1 }
@@ -606,6 +624,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             nowProvider: { fixedNow },
             pauseResumeScheduler: { delay, action in
@@ -651,6 +670,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             frontmostApplicationProvider: { figma }
         )
@@ -706,6 +726,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             showSettings: { viewModel, _ in
                 presentationController.cancelPendingAccessoryFallbackIfNeeded()
@@ -744,6 +765,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             showSettings: { _, _ in showSettingsCount += 1 },
             scheduleOnMain: { scheduledOpenSettings.append($0) }
@@ -797,6 +819,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             terminateApplication: { _ in
                 terminateCallCount += 1
@@ -847,6 +870,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             showSettings: { viewModel, _ in
                 coordinator.install(viewModel: viewModel)
@@ -888,6 +912,7 @@ final class GestureFlowApplicationTests: XCTestCase {
         let application = GestureFlowApplication(
             appConfigurationStore: store,
             permissionService: permissionService,
+            appUpdateService: makeDisabledAppUpdateService(),
             injectedGestureEngine: gestureEngine,
             showSettings: { shownViewModels.append($0); _ = $1 },
             scheduleOnMain: { scheduledOpenSettings.append($0) }
@@ -903,6 +928,23 @@ final class GestureFlowApplicationTests: XCTestCase {
 
         XCTAssertEqual(shownViewModels.count, 2)
         XCTAssertTrue(shownViewModels[0] === shownViewModels[1])
+    }
+
+    private func makeDisabledAppUpdateService() -> AppUpdateService {
+        let suiteName = "GestureFlowApplicationTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        addTeardownBlock {
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let preferencesStore = UpdatePreferencesStore(defaults: defaults)
+        preferencesStore.isAutomaticUpdateEnabled = false
+        return AppUpdateService(
+            releaseClient: StubGitHubReleaseClient(),
+            updateController: StubAppUpdateController(),
+            preferencesStore: preferencesStore,
+            scheduler: UpdateScheduler(),
+            currentAppVersion: "0.0.0"
+        )
     }
 
     private func makeTemporaryConfigURL() throws -> URL {
@@ -946,4 +988,16 @@ private final class ApplicationSpyMouseEventTapController: MouseEventTapControll
 private extension Notification.Name {
     static let testApplicationDidBecomeActive = Notification.Name("GestureFlowApplicationTests.didBecomeActive")
     static let testApplicationWillTerminate = Notification.Name("GestureFlowApplicationTests.willTerminate")
+}
+
+private struct StubGitHubReleaseClient: GitHubReleaseFetching {
+    func fetchLatestRelease() async throws -> GitHubReleaseInfo {
+        throw GitHubReleaseClientError.invalidResponse
+    }
+}
+
+private final class StubAppUpdateController: AppUpdateControlling {
+    let canCheckForUpdates = false
+
+    func checkForUpdates(appcastURL: URL) {}
 }

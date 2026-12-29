@@ -117,9 +117,12 @@ final class ActionExecutorTests: XCTestCase {
     func testKeyboardShortcutActivatesTargetProcessBeforePosting() throws {
         let keyEventPoster = SpyKeyboardEventPoster()
         let processActivator = SpyProcessActivator()
+        let windowRaiser = SpyTargetWindowRaiser()
         let executor = ActionExecutor(
             keyEventPoster: keyEventPoster,
             processActivator: processActivator,
+            frontmostQuery: StubFrontmostApplicationQuery(frontmost: nil),
+            windowRaiser: windowRaiser,
             activationWaiter: ImmediateActivationWaiter()
         )
         let targetPID: pid_t = 432
@@ -147,6 +150,7 @@ final class ActionExecutorTests: XCTestCase {
         let executor = ActionExecutor(
             keyEventPoster: keyEventPoster,
             processActivator: processActivator,
+            frontmostQuery: StubFrontmostApplicationQuery(frontmost: nil),
             windowRaiser: windowRaiser,
             activationWaiter: ImmediateActivationWaiter()
         )
@@ -171,6 +175,7 @@ final class ActionExecutorTests: XCTestCase {
         let executor = ActionExecutor(
             keyEventPoster: keyEventPoster,
             processActivator: processActivator,
+            frontmostQuery: StubFrontmostApplicationQuery(frontmost: nil),
             windowRaiser: windowRaiser,
             activationWaiter: ImmediateActivationWaiter()
         )
@@ -311,7 +316,7 @@ final class ActionExecutorTests: XCTestCase {
         let waiter = WorkspaceActivationWaiter(notificationCenter: notificationCenter, timeout: 10)
         var deliveredCount = 0
 
-        waiter.waitForActivation(processIdentifier: -1, bundleIdentifier: "com.example.absent") {
+        waiter.waitForActivation(processIdentifier: -2, bundleIdentifier: "com.example.absent") {
             deliveredCount += 1
         }
         notificationCenter.post(

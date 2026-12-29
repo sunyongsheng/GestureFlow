@@ -18,6 +18,16 @@ final class GestureOverlayWindow: GestureOverlayDisplaying {
         observeScreenChanges()
     }
 
+    deinit {
+        cancelPendingHide()
+        if let screenObserver {
+            NotificationCenter.default.removeObserver(screenObserver)
+        }
+        for overlay in screenOverlays {
+            overlay.panel.orderOut(nil)
+        }
+    }
+
     func beginGesture(at point: GesturePoint, appearance: GestureTrailAppearance) {
         cancelPendingHide()
         refreshPanelFrames()

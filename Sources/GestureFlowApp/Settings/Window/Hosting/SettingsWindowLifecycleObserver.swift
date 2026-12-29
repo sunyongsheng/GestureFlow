@@ -27,6 +27,7 @@ final class SettingsWindowLifecycleCoordinator {
 
     deinit {
         removeCloseObserver()
+        removeFrameObservers()
     }
 
     func attach(to window: NSWindow?) {

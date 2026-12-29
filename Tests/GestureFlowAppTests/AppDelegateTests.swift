@@ -92,6 +92,16 @@ final class AppDelegateTests: XCTestCase {
         XCTAssertTrue(delegate.presentationController === SettingsWindowDependencies.shared.presentationController)
     }
 
+    func testDefaultInitSkipsBootstrapUnderXCTest() {
+        let delegate = AppDelegate()
+
+        delegate.applicationDidFinishLaunching(
+            Notification(name: NSApplication.didFinishLaunchingNotification)
+        )
+
+        XCTAssertNil(delegate.applicationController)
+    }
+
     func testCustomAppDelegateCanInjectPresentationController() {
         let presentationController = AppPresentationController(
             application: .shared,

@@ -10,6 +10,10 @@ final class UpdateScheduler: @unchecked Sendable {
         self.now = now
     }
 
+    deinit {
+        stop()
+    }
+
     func updateInterval(hours: Int) {
         interval = TimeInterval(hours) * 3600
     }
